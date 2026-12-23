@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --kb-bg: #ffffff;
+  --kb-surface: #eaf5ff;
+  --kb-card: #ffffff;
+  --kb-primary: #1677c8;
+  --kb-primary-hover: #125f9e;
+  --kb-secondary: #65b9f4;
+  --kb-text: #172b42;
+  --kb-muted: #64748b;
+  --kb-border: #dce8f2;
+}
+
+.dark {
+  color-scheme: dark;
+  --kb-bg: #101d30;
+  --kb-surface: #1d3048;
+  --kb-card: #16253a;
+  --kb-primary: #75beff;
+  --kb-primary-hover: #9bd0ff;
+  --kb-secondary: #3d95e6;
+  --kb-text: #f1f5f9;
+  --kb-muted: #b3c2d3;
+  --kb-border: #2a4261;
+}
+
+@theme inline {
+  --color-kb-bg: var(--kb-bg);
+  --color-kb-surface: var(--kb-surface);
+  --color-kb-card: var(--kb-card);
+  --color-kb-primary: var(--kb-primary);
+  --color-kb-primary-hover: var(--kb-primary-hover);
+  --color-kb-secondary: var(--kb-secondary);
+  --color-kb-text: var(--kb-text);
+  --color-kb-muted: var(--kb-muted);
+  --color-kb-border: var(--kb-border);
+}
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+  background-color: var(--kb-bg);
+  color: var(--kb-text);
+}
+
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+/* Clear keyboard focus rings everywhere */
+:focus-visible {
+  outline: 2px solid var(--kb-primary);
+  outline-offset: 2px;
+}
+
+/* Honour reduced motion preferences (FR-UI-5) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.safe-pb {
+  padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

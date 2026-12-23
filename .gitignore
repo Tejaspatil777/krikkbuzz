@@ -1,0 +1,11 @@
+node_modules/
+.env
+.env.local
+dist/
+out/
+.next/
+coverage/
+playwright-report/
+test-results/
+.pglite/
+data/

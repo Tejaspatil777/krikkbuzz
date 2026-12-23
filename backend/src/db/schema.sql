@@ -1,0 +1,11 @@
+create extension if not exists pgcrypto;
+create table if not exists users(id text primary key,email text not null,name text not null,password_hash text not null,role text not null check(role in ('fan','admin')),created_at timestamptz not null default now());
+create unique index if not exists users_email_lower_uq on users(lower(email));
+create table if not exists matches(id text primary key,teams jsonb not null,status text not null default 'completed',cycle integer not null default 1,innings integer not null default 1,runs integer not null default 0,wickets integer not null default 0,legal integer not null default 0,target integer,last_seq bigint not null default 0);
+insert into matches(id,teams,status) values('demo','["TBA","TBA"]'::jsonb,'completed') on conflict(id) do nothing;
+create table if not exists balls(match_id text not null references matches(id),seq bigint not null,cycle integer not null,innings integer not null,over_no integer not null,ball_in_over integer not null,legal boolean not null,batter text not null,bowler text not null,runs integer not null,extras integer not null,extra_type text,wicket text,runs_total integer not null,wickets_total integer not null,legal_total integer not null,commentary text,created_at timestamptz not null default now(),primary key(match_id,seq));
+create index if not exists balls_match_cycle_idx on balls(match_id,cycle,innings,over_no);
+create table if not exists overs(id text primary key,match_id text not null references matches(id),cycle integer not null,innings integer not null,over_no integer not null,status text not null default 'OPEN',runs integer not null default 0,bucket text,unique(match_id,cycle,innings,over_no));
+create table if not exists predictions(id text primary key,match_id text not null references matches(id),cycle integer not null,innings integer not null,over integer not null,user_id text not null references users(id),bucket text not null,points integer,created_at timestamptz not null default now(),unique(match_id,cycle,innings,over,user_id));
+create table if not exists chat_messages(id text primary key,match_id text not null references matches(id),user_id text not null references users(id),text text not null,created_at timestamptz not null default now());
+create index if not exists chat_match_created_idx on chat_messages(match_id,created_at desc);
