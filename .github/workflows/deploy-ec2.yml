@@ -1,0 +1,105 @@
+name: Deploy Backend & App to AWS EC2
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "Dockerfile"
+      - "docker-compose.yml"
+      - "Caddyfile"
+      - ".github/workflows/deploy-ec2.yml"
+  workflow_dispatch:
+
+jobs:
+  backend-ci:
+    name: Backend Typecheck & Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run tests
+        env:
+          USE_PGLITE: "true"
+          JWT_SECRET: ci-only-non-secret-placeholder-value-32chars
+        run: npm test
+
+  deploy-ec2:
+    name: Deploy to EC2 (Docker Compose)
+    needs: backend-ci
+    runs-on: ubuntu-latest
+    env:
+      EC2_HOST: ${{ secrets.EC2_HOST }}
+      EC2_USER: ${{ secrets.EC2_USER }}
+      EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+      EC2_APP_DIR: ${{ secrets.EC2_APP_DIR }}
+    steps:
+      - name: Check EC2 secrets
+        id: check
+        run: |
+          if [ -z "$EC2_HOST" ] || [ -z "$EC2_SSH_KEY" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "EC2_HOST or EC2_SSH_KEY secret is not configured yet — skipping deploy."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: SSH into EC2 and deploy
+        if: steps.check.outputs.configured == 'true'
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER || 'ubuntu' }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: 22
+          command_timeout: 15m
+          envs: EC2_APP_DIR
+          script: |
+            set -euo pipefail
+            APP_DIR="${EC2_APP_DIR:-/home/ubuntu/krikkbuzz}"
+            if [ ! -d "$APP_DIR/.git" ]; then
+              echo "ERROR: Repo not found at $APP_DIR. Clone it on EC2 first."
+              exit 1
+            fi
+            cd "$APP_DIR"
+            git fetch origin main
+            git reset --hard origin/main
+            mkdir -p data/postgres
+            if [ ! -f .env ]; then
+              echo "ERROR: Missing $APP_DIR/.env on EC2. Create it from .env.example first."
+              exit 1
+            fi
+            sudo docker compose up -d --build
+            sudo docker image prune -f
+            sudo docker compose ps
+            # Health check directly against app container (works for both HTTP IP and HTTPS domain)
+            for i in $(seq 1 12); do
+              if sudo docker compose exec -T app node -e "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
+                echo "Health check PASSED."
+                exit 0
+              fi
+              echo "Waiting for app health ($i/12)..."
+              sleep 5
+            done
+            echo "ERROR: Health check failed."
+            sudo docker compose logs --tail=50 app
+            exit 1
