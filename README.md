@@ -59,26 +59,38 @@ npm.cmd --prefix frontend run build
 
 ---
 
-## Deploy on GCP Compute Engine (Docker + Postgres on Disk)
+## Deploy on AWS EC2 / Ubuntu VM (Docker + Postgres on Disk)
 
-This repository deploys cleanly onto a single **Google Compute Engine (GCE) VM** using [docker-compose.yml](docker-compose.yml), [Dockerfile](Dockerfile), and [Caddyfile](Caddyfile):
+This repository deploys cleanly onto a single **AWS EC2** (or GCP Compute Engine) Ubuntu VM using [docker-compose.yml](docker-compose.yml), [Dockerfile](Dockerfile), [Caddyfile](Caddyfile), and [scripts/gce-deploy.sh](scripts/gce-deploy.sh):
 
-- **`db`** — PostgreSQL 17 with data stored directly on the VM disk (`./data/postgres`, or set `PGDATA_DIR` to an attached persistent disk mount like `/mnt/disks/pgdata/postgres`).
+- **`db`** — PostgreSQL 17 with data stored directly on the VM disk (`./data/postgres`, or set `PGDATA_DIR` to an attached persistent disk mount).
 - **`app`** — Single container running Fastify API, WebSocket (`/ws`), and the built Next.js static export (`/app/frontend/out`).
-- **`caddy`** — Automatic HTTPS reverse proxy (ports `80` / `443`) with WebSocket upgrade support.
+- **`caddy`** — Automatic HTTPS reverse proxy (ports `80` / `443`) with WebSocket upgrade support and `Cross-Origin-Opener-Policy: same-origin-allow-popups` for Google Sign-In.
 
-### 1. Create a Compute Engine VM
-- **Machine:** `e2-micro` or `e2-small` (Ubuntu 22.04/24.04 LTS, 20–30 GB persistent disk)
-- **Region:** `asia-south1` (Mumbai)
-- **Firewall:** Enable **Allow HTTP traffic** (`80`) and **Allow HTTPS traffic** (`443`).
+### Automated CI/CD (GitHub Actions)
+[.github/workflows/deploy-ec2.yml](.github/workflows/deploy-ec2.yml) runs `backend-ci` and `frontend-ci` on every push to `main`, then deploys over SSH to EC2 (`docker compose up -d --build`) and verifies `/api/health`.
+
+Set these **Repository Secrets** in GitHub (`Settings → Secrets and variables → Actions`):
+- `EC2_HOST` — Your EC2 Public IPv4 / Elastic IP
+- `EC2_USER` — `ubuntu`
+- `EC2_SSH_KEY` — Full contents of your `.pem` key pair
+- `EC2_APP_DIR` *(optional)* — Defaults to `/home/ubuntu/krikkbuzz`
+
+### 1. Create an Ubuntu VM
+- **AWS EC2:** Ubuntu 24.04/26.04 LTS, `t3.small` (recommended) or `t3.micro` (+ 2 GB swap), 20–30 GB `gp3` disk, region `ap-south-1` (Mumbai) or `us-east-1`.
+- **Firewall / Security Group:** Allow **SSH (`22`)**, **HTTP (`80`)**, and **HTTPS (`443`)**.
 
 ### 2. Install Docker & Clone Repo on the VM
 ```bash
-sudo apt-get update && sudo apt-get install -y docker.io docker-compose-plugin git
-sudo usermod -aG docker $USER
-# Log out & back in, then clone your repo:
-git clone <YOUR_REPO_URL> krikbuzz-live
-cd krikbuzz-live
+# On 1 GB RAM VMs (t3.micro), add 2 GB swap so Next.js build never OOMs:
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+
+sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2 git
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
+git clone <YOUR_REPO_URL> krikkbuzz
+cd krikkbuzz
 ```
 
 ### 3. Configure `.env` on the VM (Never commit `.env`)

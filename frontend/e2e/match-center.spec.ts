@@ -37,7 +37,11 @@ test.describe('Krikbuzz Live E2E', () => {
 
   test('E-01: auth page shows Continue with Google only', async ({ page }) => {
     await page.goto('/auth')
-    await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible()
+    const googleControl = page
+      .getByTestId('google-signin-container')
+      .or(page.getByRole('button', { name: 'Continue with Google' }))
+      .first()
+    await expect(googleControl).toBeVisible()
     await expect(page.getByLabel('Email')).toHaveCount(0)
     await expect(page.getByLabel('Password')).toHaveCount(0)
   })

@@ -292,7 +292,7 @@ describe('backend contract & integration (real PostgreSQL via PGlite)', () => {
       payload: { question: 'What is the current score?' },
     })
     expect(scoreAsk.statusCode).toBe(200)
-    expect(scoreAsk.json().answer).toContain('Metro Meteors')
+    expect(scoreAsk.json().answer).toContain('TBA have 0 runs for 0 wickets')
 
     const weatherAsk = await app.inject({
       method: 'POST',

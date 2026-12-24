@@ -5,13 +5,24 @@ set -euo pipefail
 
 echo "=== Krikbuzz Live — GCP Compute Engine Docker Setup ==="
 
-# 1. Install Docker + Compose plugin if missing
+# 1. Install Docker + Compose v2 plugin if missing
 if ! command -v docker >/dev/null 2>&1; then
   echo "Installing Docker..."
   sudo apt-get update -y
-  sudo apt-get install -y docker.io docker-compose-plugin
+  if apt-cache show docker-compose-v2 >/dev/null 2>&1; then
+    sudo apt-get install -y docker.io docker-compose-v2
+  else
+    sudo apt-get install -y docker.io docker-compose-plugin
+  fi
   sudo systemctl enable --now docker
   sudo usermod -aG docker "$USER" || true
+fi
+
+# Use sudo automatically if current shell doesn't yet have docker group access
+if docker info >/dev/null 2>&1; then
+  DOCKER_CMD=(docker)
+else
+  DOCKER_CMD=(sudo docker)
 fi
 
 # 2. Ensure persistent Postgres data directory exists on disk
@@ -43,12 +54,19 @@ done
 
 # 5. Build and start all containers
 echo "Building and starting containers (db + app + caddy)..."
-docker compose up -d --build
+"${DOCKER_CMD[@]}" compose up -d --build
 
 echo ""
-echo "Waiting for health check..."
-sleep 6
-docker compose ps
+echo "Waiting for app health check..."
+for i in $(seq 1 12); do
+  if "${DOCKER_CMD[@]}" compose exec -T app node -e "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" >/dev/null 2>&1; then
+    echo "Health check PASSED."
+    break
+  fi
+  echo "Waiting ($i/12)..."
+  sleep 5
+done
+"${DOCKER_CMD[@]}" compose ps
 echo ""
-echo "Done! Check logs anytime with: docker compose logs -f app"
-echo "Backup Postgres anytime with: docker compose exec -T db pg_dump -U krikbuzz krikbuzz > backup.sql"
+echo "Done! Check logs anytime with: ${DOCKER_CMD[*]} compose logs -f app"
+echo "Backup Postgres anytime with: ${DOCKER_CMD[*]} compose exec -T db pg_dump -U krikbuzz krikbuzz > backup.sql"

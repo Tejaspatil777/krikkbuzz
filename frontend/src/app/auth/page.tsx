@@ -58,6 +58,9 @@ function GoogleGlyph() {
   )
 }
 
+let gisInitializedClientId: string | null = null
+let latestGoogleCredentialHandler: ((credential?: string) => void) | null = null
+
 export default function AuthPage() {
   const router = useRouter()
   const { setSession } = useAuth()
@@ -93,17 +96,29 @@ export default function AuthPage() {
   )
 
   useEffect(() => {
+    latestGoogleCredentialHandler = (credential?: string) => {
+      void handleCredential(credential)
+    }
+    return () => {
+      latestGoogleCredentialHandler = null
+    }
+  }, [handleCredential])
+
+  useEffect(() => {
     if (!GOOGLE_CLIENT_ID) return
 
     let cancelled = false
     const renderGoogleButton = () => {
       if (cancelled || !window.google?.accounts?.id || !gisContainerRef.current) return
-      window.google.accounts.id.initialize({
-        client_id: GOOGLE_CLIENT_ID,
-        callback: (res) => {
-          void handleCredential(res.credential)
-        },
-      })
+      if (gisInitializedClientId !== GOOGLE_CLIENT_ID) {
+        window.google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: (res) => {
+            latestGoogleCredentialHandler?.(res.credential)
+          },
+        })
+        gisInitializedClientId = GOOGLE_CLIENT_ID
+      }
       gisContainerRef.current.innerHTML = ''
       const width = Math.min(340, Math.max(240, gisContainerRef.current.clientWidth || 300))
       window.google.accounts.id.renderButton(gisContainerRef.current, {

@@ -2,5 +2,6 @@
 # For quick HTTP IP-only testing before connecting a domain, set DOMAIN=:80 in .env.
 {$DOMAIN} {
 	encode gzip zstd
+	header Cross-Origin-Opener-Policy "same-origin-allow-popups"
 	reverse_proxy app:8080
 }
