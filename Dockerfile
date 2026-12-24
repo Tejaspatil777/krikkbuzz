@@ -14,7 +14,7 @@ RUN npm ci
 
 COPY frontend/ ./
 
-# In same-origin Cloud Run deployment, keep NEXT_PUBLIC_API_URL empty.
+# In same-origin Docker deployment, keep NEXT_PUBLIC_API_URL empty.
 # Pass NEXT_PUBLIC_GOOGLE_CLIENT_ID as a build arg (public OAuth Web Client ID, NOT a secret).
 ARG NEXT_PUBLIC_API_URL=""
 ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID=""
