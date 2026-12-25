@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react'
 import { ThemeToggle } from '@/components/ThemeToggle'
-import { ApiClientError, googleLogin, login, signup } from '@/lib/api'
+import { ApiClientError, googleLogin, login, requestEmailOtp, signup, verifyEmailOtp } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { GOOGLE_CLIENT_ID } from '@/lib/config'
 
@@ -69,10 +69,56 @@ export default function AuthPage() {
   const [submitting, setSubmitting] = useState(false)
   const [gisReady, setGisReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [mode, setMode] = useState<'login' | 'signup'>('login')
+  const [mode, setMode] = useState<'login' | 'signup' | 'otp'>('login')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [otpSent, setOtpSent] = useState(false)
+  const [otpCode, setOtpCode] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [otpNotice, setOtpNotice] = useState<string | null>(null)
+
+  const handleOtpRequest = async (e: FormEvent) => {
+    e.preventDefault()
+    setSubmitting(true)
+    setError(null)
+    setOtpNotice(null)
+    try {
+      const res = await requestEmailOtp(email.trim())
+      setOtpSent(true)
+      setOtpNotice(res.message)
+    } catch (err) {
+      setError(
+        err instanceof ApiClientError ? err.message : 'Could not send OTP right now. Please try again.',
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleOtpVerify = async (e: FormEvent) => {
+    e.preventDefault()
+    setSubmitting(true)
+    setError(null)
+    try {
+      const payload: { email: string; otp: string; newPassword?: string } = {
+        email: email.trim(),
+        otp: otpCode.trim(),
+      }
+      if (newPassword.length > 0) {
+        payload.newPassword = newPassword
+      }
+      const auth = await verifyEmailOtp(payload)
+      setSession(auth)
+      router.push('/')
+    } catch (err) {
+      setError(
+        err instanceof ApiClientError ? err.message : 'Could not verify OTP. Please try again.',
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   const handleEmailSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -315,70 +361,198 @@ export default function AuthPage() {
             </button>
           </div>
 
-          <form onSubmit={(e) => void handleEmailSubmit(e)} className="mt-4 space-y-3 text-left">
-            {mode === 'signup' ? (
+          {mode === 'otp' ? (
+            <div className="mt-4 space-y-3 text-left">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-kb-text">Login / Reset via Email OTP</h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('login')
+                    setOtpSent(false)
+                    setOtpCode('')
+                    setNewPassword('')
+                    setOtpNotice(null)
+                    setError(null)
+                  }}
+                  className="text-xs font-semibold text-kb-primary hover:underline"
+                >
+                  Back to Sign in
+                </button>
+              </div>
+
+              {!otpSent ? (
+                <form onSubmit={(e) => void handleOtpRequest(e)} className="space-y-3">
+                  <div>
+                    <label htmlFor="otp-email" className="mb-1 block text-xs font-semibold text-kb-text">
+                      Registered Email
+                    </label>
+                    <input
+                      id="otp-email"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      autoComplete="email"
+                      placeholder="you@example.com"
+                      className="min-h-[42px] w-full rounded-lg border border-kb-border bg-kb-bg px-3 text-sm text-kb-text placeholder:text-kb-muted focus:border-kb-primary focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="min-h-[44px] w-full rounded-lg bg-[#1677C8] text-sm font-bold text-white transition-colors hover:bg-[#125F9E] disabled:opacity-60"
+                  >
+                    {submitting ? 'Sending code…' : 'Send 6-digit OTP'}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={(e) => void handleOtpVerify(e)} className="space-y-3">
+                  {otpNotice ? (
+                    <p
+                      role="status"
+                      className="rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-medium text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+                    >
+                      {otpNotice}
+                    </p>
+                  ) : null}
+                  <div>
+                    <label htmlFor="otp-code" className="mb-1 block text-xs font-semibold text-kb-text">
+                      6-Digit OTP Code
+                    </label>
+                    <input
+                      id="otp-code"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="\d{6}"
+                      maxLength={6}
+                      required
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="123456"
+                      className="min-h-[44px] w-full rounded-lg border border-kb-border bg-kb-bg px-3 text-center text-lg font-bold tracking-[0.4em] text-kb-text placeholder:tracking-normal placeholder:text-kb-muted focus:border-kb-primary focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="otp-new-password" className="mb-1 block text-xs font-semibold text-kb-text">
+                      New Password <span className="font-normal text-kb-muted">(optional, 8+ chars)</span>
+                    </label>
+                    <input
+                      id="otp-new-password"
+                      type="password"
+                      minLength={8}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      autoComplete="new-password"
+                      placeholder="Leave blank to just sign in"
+                      className="min-h-[42px] w-full rounded-lg border border-kb-border bg-kb-bg px-3 text-sm text-kb-text placeholder:text-kb-muted focus:border-kb-primary focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={submitting || otpCode.length !== 6}
+                    className="min-h-[44px] w-full rounded-lg bg-[#1677C8] text-sm font-bold text-white transition-colors hover:bg-[#125F9E] disabled:opacity-60"
+                  >
+                    {submitting ? 'Verifying…' : 'Verify OTP & Sign in'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => {
+                      setOtpSent(false)
+                      setOtpCode('')
+                      setError(null)
+                    }}
+                    className="w-full text-center text-xs font-semibold text-kb-muted hover:text-kb-primary"
+                  >
+                    Resend / change email
+                  </button>
+                </form>
+              )}
+            </div>
+          ) : (
+            <form onSubmit={(e) => void handleEmailSubmit(e)} className="mt-4 space-y-3 text-left">
+              {mode === 'signup' ? (
+                <div>
+                  <label htmlFor="auth-name" className="mb-1 block text-xs font-semibold text-kb-text">
+                    Name
+                  </label>
+                  <input
+                    id="auth-name"
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    autoComplete="name"
+                    placeholder="Your name"
+                    className="min-h-[42px] w-full rounded-lg border border-kb-border bg-kb-bg px-3 text-sm text-kb-text placeholder:text-kb-muted focus:border-kb-primary focus:outline-none"
+                  />
+                </div>
+              ) : null}
+
               <div>
-                <label htmlFor="auth-name" className="mb-1 block text-xs font-semibold text-kb-text">
-                  Name
+                <label htmlFor="auth-email" className="mb-1 block text-xs font-semibold text-kb-text">
+                  Email
                 </label>
                 <input
-                  id="auth-name"
-                  type="text"
+                  id="auth-email"
+                  type="email"
                   required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  autoComplete="name"
-                  placeholder="Your name"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="email"
+                  placeholder="you@example.com"
                   className="min-h-[42px] w-full rounded-lg border border-kb-border bg-kb-bg px-3 text-sm text-kb-text placeholder:text-kb-muted focus:border-kb-primary focus:outline-none"
                 />
               </div>
-            ) : null}
 
-            <div>
-              <label htmlFor="auth-email" className="mb-1 block text-xs font-semibold text-kb-text">
-                Email
-              </label>
-              <input
-                id="auth-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-                placeholder="you@example.com"
-                className="min-h-[42px] w-full rounded-lg border border-kb-border bg-kb-bg px-3 text-sm text-kb-text placeholder:text-kb-muted focus:border-kb-primary focus:outline-none"
-              />
-            </div>
+              <div>
+                <label htmlFor="auth-password" className="mb-1 block text-xs font-semibold text-kb-text">
+                  Password
+                </label>
+                <input
+                  id="auth-password"
+                  type="password"
+                  required
+                  minLength={mode === 'signup' ? 8 : 1}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                  placeholder={mode === 'signup' ? 'At least 8 characters' : '••••••••'}
+                  className="min-h-[42px] w-full rounded-lg border border-kb-border bg-kb-bg px-3 text-sm text-kb-text placeholder:text-kb-muted focus:border-kb-primary focus:outline-none"
+                />
+              </div>
 
-            <div>
-              <label htmlFor="auth-password" className="mb-1 block text-xs font-semibold text-kb-text">
-                Password
-              </label>
-              <input
-                id="auth-password"
-                type="password"
-                required
-                minLength={mode === 'signup' ? 8 : 1}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                placeholder={mode === 'signup' ? 'At least 8 characters' : '••••••••'}
-                className="min-h-[42px] w-full rounded-lg border border-kb-border bg-kb-bg px-3 text-sm text-kb-text placeholder:text-kb-muted focus:border-kb-primary focus:outline-none"
-              />
-            </div>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="min-h-[44px] w-full rounded-lg bg-[#1677C8] text-sm font-bold text-white transition-colors hover:bg-[#125F9E] disabled:opacity-60"
+              >
+                {submitting
+                  ? 'Please wait…'
+                  : mode === 'signup'
+                    ? 'Create account'
+                    : 'Sign in with Email'}
+              </button>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="min-h-[44px] w-full rounded-lg bg-[#1677C8] text-sm font-bold text-white transition-colors hover:bg-[#125F9E] disabled:opacity-60"
-            >
-              {submitting
-                ? 'Please wait…'
-                : mode === 'signup'
-                  ? 'Create account'
-                  : 'Sign in with Email'}
-            </button>
-          </form>
+              {mode === 'login' ? (
+                <div className="pt-1 text-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('otp')
+                      setError(null)
+                      setOtpSent(false)
+                      setOtpNotice(null)
+                    }}
+                    className="text-xs font-semibold text-kb-primary hover:underline"
+                  >
+                    Forgot password? Login with Email OTP
+                  </button>
+                </div>
+              ) : null}
+            </form>
+          )}
 
           {error ? (
             <div

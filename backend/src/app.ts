@@ -5,6 +5,7 @@ import argon2 from 'argon2'
 import { SignJWT, createRemoteJWKSet, jwtVerify } from 'jose'
 import { z } from 'zod'
 import { readFile } from 'node:fs/promises'
+import { createHash, randomInt, timingSafeEqual } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import fastifyStatic from '@fastify/static'
@@ -12,6 +13,7 @@ import { createHub } from './realtime/hub'
 import { createPglitePool } from './db/pglite-pool'
 import { createSportmonksService, type RealMatchFeed } from './services/sportmonks'
 import { createLlmAdapter, hashBallFacts, templateCommentary } from './llm/adapter'
+import { isSmtpConfigured, sendOtpEmail, type OtpEmailSender } from './services/mailer'
 import { registerCricketRoutes } from './routes/cricket'
 import { bucketOf, overs, runRate } from './domain/rules'
 import type {
@@ -40,6 +42,20 @@ const loginSchema = z
   })
   .strict()
 const googleAuthSchema = z.object({ idToken: z.string().min(10).max(4096) }).strict()
+const otpRequestSchema = z.object({ email: emailSchema }).strict()
+const otpVerifySchema = z
+  .object({
+    email: emailSchema,
+    otp: z.string().trim().regex(/^\d{6}$/, 'OTP must be a 6-digit code'),
+    newPassword: z.string().min(8).max(128).optional(),
+  })
+  .strict()
+const OTP_EXPIRES_MINUTES = 10
+const OTP_MAX_ATTEMPTS = 5
+const hashOtpCode = (email: string, otp: string) =>
+  createHash('sha256')
+    .update(`${process.env.JWT_SECRET ?? 'local-dev-secret-change-this-before-deploying-123456'}:${email.toLowerCase()}:${otp}`)
+    .digest('hex')
 const GOOGLE_JWKS = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
 export type VerifiedGoogleProfile = { email: string; name: string; emailVerified: boolean }
 const predictionSchema = z
@@ -118,6 +134,7 @@ export function buildApp(
     startSimulator?: boolean
     quiet?: boolean
     verifyGoogleIdToken?: (idToken: string) => Promise<VerifiedGoogleProfile | null>
+    sendOtpEmail?: OtpEmailSender
     getExternalMatches?: () => Promise<LiveExternalMatchesResponse>
   } = {},
 ) {
@@ -167,6 +184,7 @@ export function buildApp(
   const failures = new Map<string, number[]>()
   const asks = new Map<string, number[]>()
   const chatRate = new Map<string, number[]>()
+  const otpRequestRate = new Map<string, number[]>()
 
   let seq = 0
   let timer: NodeJS.Timeout | undefined
@@ -458,6 +476,159 @@ export function buildApp(
     return {
       token: await tokenFor(user),
       user: { id: user.id, email: user.email, name: user.name, role: user.role },
+    }
+  })
+
+  app.post('/api/auth/otp/request', async (req, reply) => {
+    const parsed = otpRequestSchema.safeParse(req.body)
+    if (!parsed.success) return fail(reply, 400, 'BAD_REQUEST', 'Enter a valid email address')
+
+    if (!options.sendOtpEmail && !isSmtpConfigured()) {
+      return fail(
+        reply,
+        503,
+        'OTP_EMAIL_NOT_CONFIGURED',
+        'Email OTP is not configured on the server yet. Set SMTP_USER and SMTP_PASS in backend/.env.',
+      )
+    }
+
+    const email = parsed.data.email.toLowerCase()
+    const now = Date.now()
+    const windowMs = 15 * 60_000
+    const ipKey = `ip:${req.ip}`
+    const emailKey = `em:${email}`
+    const ipHits = (otpRequestRate.get(ipKey) ?? []).filter((t) => now - t < windowMs)
+    const emailHits = (otpRequestRate.get(emailKey) ?? []).filter((t) => now - t < windowMs)
+    if (ipHits.length >= 10 || emailHits.length >= 3) {
+      const oldest = emailHits.length >= 3 ? emailHits[0]! : ipHits[0]!
+      reply.header('Retry-After', String(Math.max(1, Math.ceil((windowMs - (now - oldest)) / 1000))))
+      return fail(reply, 429, 'RATE_LIMITED', 'Too many OTP requests. Please wait a few minutes.')
+    }
+    ipHits.push(now)
+    emailHits.push(now)
+    otpRequestRate.set(ipKey, ipHits)
+    otpRequestRate.set(emailKey, emailHits)
+
+    // Generic message always prevents email enumeration.
+    const genericResponse = {
+      ok: true,
+      message: 'If an account exists for that email, a 6-digit verification code has been sent.',
+    }
+
+    const found = await pool.query('select id, email from users where lower(email)=$1', [email])
+    const userRow = found.rows[0]
+    if (!userRow) return genericResponse
+
+    const otp = String(randomInt(100000, 1000000))
+    const otpHash = hashOtpCode(email, otp)
+    const expiresAt = new Date(now + OTP_EXPIRES_MINUTES * 60_000).toISOString()
+
+    // Invalidate any previous unused OTPs for this user so only the newest code works.
+    await pool.query(
+      'update otp_codes set used_at = now() where user_id = $1 and used_at is null',
+      [userRow.id],
+    )
+    await pool.query(
+      'insert into otp_codes(id,user_id,email,otp_hash,attempts,expires_at) values($1,$2,$3,$4,0,$5)',
+      [crypto.randomUUID(), userRow.id, email, otpHash, expiresAt],
+    )
+
+    const sender = options.sendOtpEmail ?? sendOtpEmail
+    try {
+      await sender({ to: email, otp, expiresMinutes: OTP_EXPIRES_MINUTES })
+    } catch (err) {
+      app.log.error({ err }, 'Failed to send OTP email')
+      return fail(reply, 502, 'EMAIL_SEND_FAILED', 'Could not send OTP email. Please try again later.')
+    }
+
+    return genericResponse
+  })
+
+  app.post('/api/auth/otp/verify', async (req, reply) => {
+    const parsed = otpVerifySchema.safeParse(req.body)
+    if (!parsed.success) {
+      return fail(
+        reply,
+        400,
+        'BAD_REQUEST',
+        parsed.error.issues[0]?.message ?? 'Enter a valid email, 6-digit OTP, and password (8+ chars).',
+      )
+    }
+
+    const email = parsed.data.email.toLowerCase()
+    const otpRes = await pool.query(
+      `select id, user_id, otp_hash, attempts, expires_at, used_at
+       from otp_codes
+       where lower(email)=$1 and used_at is null
+       order by created_at desc
+       limit 1`,
+      [email],
+    )
+    const otpRow = otpRes.rows[0]
+    if (!otpRow) {
+      return fail(reply, 401, 'INVALID_OTP', 'Invalid or expired verification code.')
+    }
+    if (new Date(otpRow.expires_at).getTime() <= Date.now()) {
+      return fail(reply, 401, 'OTP_EXPIRED', 'Verification code has expired. Request a new one.')
+    }
+    if (Number(otpRow.attempts) >= OTP_MAX_ATTEMPTS) {
+      return fail(reply, 429, 'OTP_LOCKED', 'Too many incorrect attempts. Request a new OTP.')
+    }
+
+    const expectedBuf = Buffer.from(String(otpRow.otp_hash), 'hex')
+    const providedBuf = Buffer.from(hashOtpCode(email, parsed.data.otp), 'hex')
+    const matches =
+      expectedBuf.length === providedBuf.length && timingSafeEqual(expectedBuf, providedBuf)
+
+    if (!matches) {
+      await pool.query('update otp_codes set attempts = attempts + 1 where id = $1', [otpRow.id])
+      return fail(reply, 401, 'INVALID_OTP', 'Invalid verification code.')
+    }
+
+    const client = await pool.connect()
+    try {
+      await client.query('begin')
+      const consumed = await client.query(
+        'update otp_codes set used_at = now() where id = $1 and used_at is null returning user_id',
+        [otpRow.id],
+      )
+      if (!consumed.rowCount) {
+        await client.query('rollback')
+        return fail(reply, 401, 'INVALID_OTP', 'Verification code has already been used.')
+      }
+
+      if (parsed.data.newPassword) {
+        const newHash = await argon2.hash(parsed.data.newPassword, { type: argon2.argon2id })
+        await client.query('update users set password_hash = $1 where id = $2', [
+          newHash,
+          otpRow.user_id,
+        ])
+      }
+
+      const uRes = await client.query(
+        'select id,email,name,role,password_hash from users where id=$1',
+        [otpRow.user_id],
+      )
+      await client.query('commit')
+      const row = uRes.rows[0]
+      if (!row) return fail(reply, 401, 'INVALID_OTP', 'Account not found.')
+
+      const user: User = {
+        id: row.id,
+        email: row.email,
+        name: row.name,
+        role: row.role as Role,
+        passwordHash: row.password_hash,
+      }
+      return {
+        token: await tokenFor(user),
+        user: { id: user.id, email: user.email, name: user.name, role: user.role },
+      }
+    } catch (err) {
+      await client.query('rollback').catch(() => {})
+      throw err
+    } finally {
+      client.release()
     }
   })
 

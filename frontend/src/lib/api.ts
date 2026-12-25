@@ -144,6 +144,21 @@ export function googleLogin(req: GoogleAuthRequest): Promise<AuthResponse> {
   return apiFetch<AuthResponse>('/api/auth/google', { method: 'POST', body: req })
 }
 
+export function requestEmailOtp(email: string): Promise<{ ok: boolean; message: string }> {
+  return apiFetch<{ ok: boolean; message: string }>('/api/auth/otp/request', {
+    method: 'POST',
+    body: { email },
+  })
+}
+
+export function verifyEmailOtp(payload: {
+  email: string
+  otp: string
+  newPassword?: string
+}): Promise<AuthResponse> {
+  return apiFetch<AuthResponse>('/api/auth/otp/verify', { method: 'POST', body: payload })
+}
+
 export function getMatch(matchId = 'demo', signal?: AbortSignal): Promise<MatchDetailResponse> {
   return apiFetch<MatchDetailResponse>(`/api/matches/${encodeURIComponent(matchId)}`, { signal })
 }

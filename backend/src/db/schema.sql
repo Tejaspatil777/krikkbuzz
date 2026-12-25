@@ -12,3 +12,5 @@ alter table chat_messages add column if not exists status text not null default 
 create index if not exists chat_match_created_idx on chat_messages(match_id,created_at desc);
 create table if not exists commentary_cache(facts_hash text primary key,line text not null,source text not null check(source in ('llm','template')),created_at timestamptz not null default now());
 create table if not exists summaries(id text primary key,match_id text not null references matches(id),cycle integer not null,innings integer not null,text text not null,highlights jsonb not null,created_at timestamptz not null default now(),unique(match_id,cycle,innings));
+create table if not exists otp_codes(id text primary key,user_id text not null references users(id) on delete cascade,email text not null,otp_hash text not null,attempts integer not null default 0,expires_at timestamptz not null,used_at timestamptz,created_at timestamptz not null default now());
+create index if not exists otp_codes_email_idx on otp_codes(lower(email),created_at desc);
