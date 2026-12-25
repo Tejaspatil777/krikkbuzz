@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
-import { AlertCircle, Loader2, Sparkles } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { AlertCircle, Loader2, Mic, Sparkles } from 'lucide-react'
 import { ApiClientError, askMatch } from '@/lib/api'
 import { AuthNotice } from './AuthNotice'
 import type { UserDto } from '@/lib/types'
@@ -30,6 +30,67 @@ export function AskPanel({ matchId, user, token }: AskPanelProps) {
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [history, setHistory] = useState<AskEntry[]>([])
+  const [voiceSupported, setVoiceSupported] = useState(false)
+  const [listening, setListening] = useState(false)
+
+  useEffect(() => {
+    const win = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string
+        interimResults: boolean
+        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
+        onerror: (() => void) | null
+        onend: (() => void) | null
+        start: () => void
+      }
+      webkitSpeechRecognition?: new () => {
+        lang: string
+        interimResults: boolean
+        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
+        onerror: (() => void) | null
+        onend: (() => void) | null
+        start: () => void
+      }
+    }
+    setVoiceSupported(Boolean(win.SpeechRecognition || win.webkitSpeechRecognition))
+  }, [])
+
+  const startVoice = () => {
+    const win = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string
+        interimResults: boolean
+        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
+        onerror: (() => void) | null
+        onend: (() => void) | null
+        start: () => void
+      }
+      webkitSpeechRecognition?: new () => {
+        lang: string
+        interimResults: boolean
+        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
+        onerror: (() => void) | null
+        onend: (() => void) | null
+        start: () => void
+      }
+    }
+    const Ctor = win.SpeechRecognition ?? win.webkitSpeechRecognition
+    if (!Ctor) return
+    const rec = new Ctor()
+    rec.lang = 'en-IN'
+    rec.interimResults = false
+    setListening(true)
+    rec.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript ?? ''
+      if (transcript) {
+        setQuestion(transcript)
+        void submitQuestion(transcript)
+      }
+    }
+    rec.onerror = () => setListening(false)
+    rec.onend = () => setListening(false)
+    rec.start()
+  }
 
   const submitQuestion = async (rawQuestion: string) => {
     if (!token) return
@@ -91,14 +152,31 @@ export function AskPanel({ matchId, user, token }: AskPanelProps) {
               >
                 Your Question
               </label>
-              <input
-                id="ask-input"
-                type="text"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder="e.g. Who is the top scorer?"
-                className="mt-1.5 min-h-[44px] w-full rounded-lg border border-kb-border bg-kb-bg px-3 py-2 text-sm text-kb-text placeholder:text-kb-muted focus:border-kb-primary focus:outline-none"
-              />
+              <div className="mt-1.5 flex gap-2">
+                <input
+                  id="ask-input"
+                  type="text"
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  placeholder="e.g. Who is the top scorer?"
+                  className="min-h-[44px] flex-1 rounded-lg border border-kb-border bg-kb-bg px-3 py-2 text-sm text-kb-text placeholder:text-kb-muted focus:border-kb-primary focus:outline-none"
+                />
+                {voiceSupported ? (
+                  <button
+                    type="button"
+                    disabled={asking || listening}
+                    onClick={startVoice}
+                    aria-label="Ask using voice"
+                    className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border px-2.5 ${
+                      listening
+                        ? 'border-red-400 bg-red-50 text-red-700'
+                        : 'border-kb-border bg-kb-surface text-kb-text hover:bg-kb-bg'
+                    }`}
+                  >
+                    <Mic className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-1.5" aria-label="Suggested questions">

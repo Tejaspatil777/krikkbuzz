@@ -10,12 +10,12 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: pushMock }),
 }))
 
-describe('AuthPage (Google only)', () => {
+describe('AuthPage (Google + Email/Password)', () => {
   beforeEach(() => {
     pushMock.mockReset()
   })
 
-  it('shows Continue with Google button and removes email/password sign in and sign up forms', () => {
+  it('shows Continue with Google button alongside Email/Password Sign in and Sign up tabs', () => {
     render(
       <ThemeProvider>
         <AuthProvider>
@@ -25,10 +25,10 @@ describe('AuthPage (Google only)', () => {
     )
 
     expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
-    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: 'Log in' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: 'Sign up' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Email')).toBeInTheDocument()
+    expect(screen.getByLabelText('Password')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Sign up' })).toBeInTheDocument()
   })
 
   it('shows clear configuration message when NEXT_PUBLIC_GOOGLE_CLIENT_ID is not set', async () => {

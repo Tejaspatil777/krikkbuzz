@@ -90,6 +90,13 @@ function LiveFeatureStandby({ tab, testId }: { tab: TabId; testId?: string }) {
 export function MatchCenter({ matchId = DEFAULT_MATCH_ID }: { matchId?: string }) {
   const { user, token, clearSession } = useAuth()
   const [activeTab, setActiveTab] = useState<TabId>('live')
+
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get('tab')
+    if (param === 'live' || param === 'predict' || param === 'table' || param === 'chat' || param === 'ask') {
+      setActiveTab(param)
+    }
+  }, [])
   const [selectedFixtureId, setSelectedFixtureId] = useState<number | null>(null)
   const [hasRealLiveMatch, setHasRealLiveMatch] = useState<boolean>(false)
   const [match, setMatch] = useState<MatchDto | null>(null)
@@ -119,7 +126,7 @@ export function MatchCenter({ matchId = DEFAULT_MATCH_ID }: { matchId?: string }
     try {
       const [detail, ballsRes] = await Promise.all([
         getMatch(matchId),
-        getBalls(matchId, 0),
+        getBalls(matchId, 0, undefined, 60),
       ])
       setMatch(detail.match)
       setInitialOpenOvers(detail.openOvers)
@@ -157,43 +164,38 @@ export function MatchCenter({ matchId = DEFAULT_MATCH_ID }: { matchId?: string }
   }, [checkRealLive])
 
   useEffect(() => {
-    if (!hasRealLiveMatch) {
-      setLoadingMatch(false)
-      setLoadingLeaderboard(false)
-      return
-    }
     void fetchMatchAndBalls()
-  }, [hasRealLiveMatch, fetchMatchAndBalls])
+  }, [fetchMatchAndBalls])
 
   useEffect(() => {
-    if (!hasRealLiveMatch) return
     void fetchLeaderboard(leaderboardScope)
-  }, [hasRealLiveMatch, fetchLeaderboard, leaderboardScope])
+  }, [fetchLeaderboard, leaderboardScope])
 
   // Prefer live WebSocket updates for current cycle; show historical API response for All-Time.
   const openOvers = socket.openOvers ?? initialOpenOvers
   const leaderboard =
     leaderboardScope === 'all' ? initialLeaderboard : (socket.leaderboard ?? initialLeaderboard)
   const desktopSideTab: TabId = activeTab === 'live' ? 'predict' : activeTab
+  const interactiveLive = true
 
   return (
     <div className="flex min-h-dvh flex-col overflow-x-clip bg-kb-bg text-kb-text">
-      {/* Polite ARIA live region ONLY when a real match is live */}
+      {/* Polite ARIA live region for key moments (wickets, boundaries, over summaries) */}
       <div
         className="sr-only"
         aria-live="polite"
         aria-atomic="true"
         data-testid="live-announcement"
       >
-        {hasRealLiveMatch ? socket.announcement : ''}
+        {socket.announcement}
       </div>
 
       <Scoreboard
         match={match}
-        score={hasRealLiveMatch ? socket.score : null}
+        score={socket.score}
         connectionStatus={socket.connectionStatus}
         isLoading={loadingMatch}
-        isRealMatchLive={hasRealLiveMatch}
+        isRealMatchLive={interactiveLive}
         user={user}
         token={token}
         onSignOut={clearSession}
@@ -204,28 +206,30 @@ export function MatchCenter({ matchId = DEFAULT_MATCH_ID }: { matchId?: string }
         id="main-content"
         className="mx-auto w-full max-w-6xl flex-1 px-3 pt-3 pb-20 sm:px-4 md:pb-8"
       >
-        {/* Real Live & Upcoming Matches List shown FIRST on /live (always accessible so users can check schedule & squads) */}
-        <div className={activeTab === 'live' ? 'mb-4 space-y-4' : 'mb-4 hidden space-y-4 md:block'}>
-          <LiveFixturesPanel
-            selectedMatchId={selectedFixtureId}
-            onSelectMatch={(id) => {
-              setSelectedFixtureId(id)
-              document
-                .getElementById('live-match-details-panel')
-                ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-            }}
-          />
-          <LiveMatchDetailsPanel
-            externalMatchId={selectedFixtureId}
-            onSelectedIdChange={setSelectedFixtureId}
-          />
+        {/* Clear source badge so fans always distinguish real vs always-live demo simulator */}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-kb-border bg-kb-card px-3 py-2 text-xs shadow-xs">
+          <div className="flex items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                hasRealLiveMatch
+                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
+              }`}
+            >
+              <Radio className="h-3 w-3" aria-hidden="true" />
+              {hasRealLiveMatch ? 'Real Live Match Active' : 'Always-Live Demo Match'}
+            </span>
+            <span className="text-kb-muted">
+              {hasRealLiveMatch
+                ? 'Streaming live deliveries from Sportmonks with predictions, chat & AI Ask.'
+                : 'No real match is in play right now — interactive simulated feed keeps commentary, predictions, chat & Ask AI active 24×7.'}
+            </span>
+          </div>
         </div>
-
-        <RealScoresStrip />
 
         {/* Mobile (< 768px): single active tab panel */}
         <div className="md:hidden">
-          {!hasRealLiveMatch ? (
+          {!interactiveLive ? (
             <LiveFeatureStandby tab={activeTab} testId="live-standby-mobile" />
           ) : (
             <>
@@ -281,7 +285,7 @@ export function MatchCenter({ matchId = DEFAULT_MATCH_ID }: { matchId?: string }
         {/* Tablet & Desktop (>= 768px): Feed on the left, tabbed side panels on the right */}
         <div className="hidden md:grid md:grid-cols-12 md:items-start md:gap-5">
           <div className="md:col-span-7">
-            {hasRealLiveMatch ? (
+            {interactiveLive ? (
               <BallFeed
                 balls={socket.balls}
                 summary={socket.summary}
@@ -302,7 +306,7 @@ export function MatchCenter({ matchId = DEFAULT_MATCH_ID }: { matchId?: string }
               variant="segmented"
               idPrefix="side"
             />
-            {!hasRealLiveMatch ? (
+            {!interactiveLive ? (
               <LiveFeatureStandby tab={desktopSideTab} testId="live-standby-panel" />
             ) : (
               <>
@@ -345,6 +349,24 @@ export function MatchCenter({ matchId = DEFAULT_MATCH_ID }: { matchId?: string }
               </>
             )}
           </div>
+        </div>
+
+        {/* Real Sportmonks schedule & squads placed cleanly below the live match centre */}
+        <div className={activeTab === 'live' ? 'mt-6 space-y-4' : 'mt-6 hidden space-y-4 md:block'}>
+          <RealScoresStrip />
+          <LiveFixturesPanel
+            selectedMatchId={selectedFixtureId}
+            onSelectMatch={(id) => {
+              setSelectedFixtureId(id)
+              document
+                .getElementById('live-match-details-panel')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }}
+          />
+          <LiveMatchDetailsPanel
+            externalMatchId={selectedFixtureId}
+            onSelectedIdChange={setSelectedFixtureId}
+          />
         </div>
       </main>
 

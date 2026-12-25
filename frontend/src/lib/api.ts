@@ -152,9 +152,11 @@ export function getBalls(
   matchId = 'demo',
   since = 0,
   signal?: AbortSignal,
+  limit?: number,
 ): Promise<BallsResponse> {
+  const limitParam = limit !== undefined ? `&limit=${encodeURIComponent(String(limit))}` : ''
   return apiFetch<BallsResponse>(
-    `/api/matches/${encodeURIComponent(matchId)}/balls?since=${since}`,
+    `/api/matches/${encodeURIComponent(matchId)}/balls?since=${since}${limitParam}`,
     { signal },
   )
 }

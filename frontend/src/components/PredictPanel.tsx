@@ -48,9 +48,10 @@ export function PredictPanel({
       : match.teams[1]
     : null
 
+  const safeOpenOvers = Array.isArray(openOvers) ? openOvers : []
   const overKey = (o: OpenOverDto) => `${o.innings}-${o.over}`
   const activeOver =
-    openOvers.find((o) => overKey(o) === selectedOverKey) ?? openOvers[0] ?? null
+    safeOpenOvers.find((o) => overKey(o) === selectedOverKey) ?? safeOpenOvers[0] ?? null
 
   const alreadyPredictedForActive = activeOver
     ? predictions.find(

@@ -95,73 +95,83 @@ export function BallFeed({ balls, summary, isLoading, error, onRetry }: BallFeed
         </div>
       ) : null}
 
-      {/* Feed list */}
+      {/* Compact scrollable feed card */}
       {balls.length > 0 ? (
-        <ol className="space-y-2" aria-label="Ball by ball feed">
-          {balls.map((ball) => {
-            const badge = getBallBadge(ball)
-            const overLabel = `${ball.over}.${ball.ball}`
-            const isBoundaryOrWicket =
-              Boolean(ball.wicket) ||
-              (ball.extraType === null && (ball.runs === 4 || ball.runs === 6))
-            return (
-              <li
-                key={ball.seq}
-                data-seq={ball.seq}
-                className={`rounded-xl border bg-kb-card p-3 shadow-xs transition-colors ${
-                  isBoundaryOrWicket ? 'border-kb-primary/60' : 'border-kb-border'
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  {/* Over.ball & outcome pill */}
-                  <div className="flex w-11 shrink-0 flex-col items-center gap-1">
-                    <span className="text-[11px] font-bold tabular-nums text-kb-muted">
-                      {overLabel}
-                    </span>
-                    <span
-                      className={`inline-flex h-8 min-w-[32px] items-center justify-center rounded-full border px-1.5 text-xs font-extrabold tabular-nums ${badge.className}`}
-                      aria-label={badge.srLabel}
-                    >
-                      {badge.label}
-                    </span>
-                  </div>
+        <div className="overflow-hidden rounded-xl border border-kb-border bg-kb-card shadow-xs">
+          <ol
+            className="max-h-[380px] divide-y divide-kb-border/60 overflow-y-auto overscroll-contain md:max-h-[480px]"
+            aria-label="Ball by ball feed"
+          >
+            {balls.map((ball, index) => {
+              const badge = getBallBadge(ball)
+              const overLabel = `${ball.over}.${ball.ball}`
+              const prev = balls[index - 1]
+              const showOverBreak =
+                prev !== undefined && (prev.over !== ball.over || prev.innings !== ball.innings)
+              const isBoundaryOrWicket =
+                Boolean(ball.wicket) ||
+                (ball.extraType === null && (ball.runs === 4 || ball.runs === 6))
 
-                  {/* Ball details */}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                      <p className="min-w-0 truncate text-xs font-bold text-kb-text">
-                        {ball.bowler} to {ball.batter}
-                      </p>
-                      <span className="shrink-0 text-[11px] font-semibold tabular-nums text-kb-muted">
+              return (
+                <li
+                  key={ball.seq}
+                  data-seq={ball.seq}
+                  className={isBoundaryOrWicket ? 'bg-kb-surface/40' : undefined}
+                >
+                  {showOverBreak ? (
+                    <div className="flex items-center justify-between border-y border-kb-border bg-kb-surface px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-kb-muted">
+                      <span>End of Over {ball.over}</span>
+                      <span className="tabular-nums text-kb-text">
                         {ball.score.runs}/{ball.score.wickets} ({ball.score.overs})
                       </span>
                     </div>
+                  ) : null}
 
-                    {ball.wicket ? (
-                      <p className="mt-0.5 text-xs font-bold text-red-600 dark:text-red-400">
-                        OUT · {ball.wicket}
-                      </p>
-                    ) : null}
+                  <div className="flex items-start gap-2.5 px-3 py-2">
+                    {/* Compact over.ball & outcome pill */}
+                    <div className="flex w-9 shrink-0 flex-col items-center gap-0.5 pt-0.5">
+                      <span className="text-[10px] font-semibold tabular-nums text-kb-muted">
+                        {overLabel}
+                      </span>
+                      <span
+                        className={`inline-flex h-6 min-w-[26px] items-center justify-center rounded-md border px-1 text-[11px] font-extrabold tabular-nums ${badge.className}`}
+                        aria-label={badge.srLabel}
+                      >
+                        {badge.label}
+                      </span>
+                    </div>
 
-                    {ball.commentary ? (
-                      <p className="mt-1 text-sm leading-snug text-kb-text/90">
-                        {ball.commentary}
+                    {/* Compact ball details */}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <p className="min-w-0 truncate text-xs font-semibold text-kb-text">
+                          {ball.bowler} to {ball.batter}
+                          {ball.wicket ? (
+                            <span className="ml-1.5 text-[10px] font-bold uppercase text-red-600 dark:text-red-400">
+                              OUT ({ball.wicket})
+                            </span>
+                          ) : null}
+                        </p>
+                        <span className="shrink-0 text-[10px] font-semibold tabular-nums text-kb-muted">
+                          {ball.score.runs}/{ball.score.wickets}
+                        </span>
+                      </div>
+
+                      <p className="mt-0.5 text-[13px] leading-snug text-kb-text/85">
+                        {ball.commentary ??
+                          (ball.extraType
+                            ? badge.srLabel
+                            : ball.runs === 0
+                              ? 'No run.'
+                              : `${ball.runs} run${ball.runs === 1 ? '' : 's'}.`)}
                       </p>
-                    ) : (
-                      <p className="mt-1 text-xs text-kb-muted">
-                        {ball.extraType
-                          ? `${badge.srLabel}`
-                          : ball.runs === 0
-                            ? 'No run.'
-                            : `${ball.runs} run${ball.runs === 1 ? '' : 's'}.`}
-                      </p>
-                    )}
+                    </div>
                   </div>
-                </div>
-              </li>
-            )
-          })}
-        </ol>
+                </li>
+              )
+            })}
+          </ol>
+        </div>
       ) : null}
     </section>
   )

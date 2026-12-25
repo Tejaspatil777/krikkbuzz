@@ -233,13 +233,43 @@ describe('MatchCenter', () => {
     })
   })
 
-  it('pauses live commentary, predict, table, chat, and ask when no real match is live', async () => {
+  it('keeps always-live demo match active with clear badge when no real match is live', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string) => {
         if (input.includes('/api/cricket/')) {
           return new Response(
             JSON.stringify({ configured: true, updatedAt: '2026-12-24T10:00:00.000Z', matches: [] }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (input.includes('/api/matches/demo/balls')) {
+          return new Response(JSON.stringify({ balls: [] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        if (input.includes('/api/matches/demo/leaderboard')) {
+          return new Response(JSON.stringify({ leaderboard: [] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        if (input.includes('/api/matches/demo')) {
+          return new Response(
+            JSON.stringify({
+              match: {
+                id: 'demo',
+                teams: ['Metro Meteors', 'Coastal Comets'],
+                status: 'live',
+                cycle: 1,
+                innings: 1,
+                lastSeq: 0,
+                score: { runs: 0, wickets: 0, overs: '0.0', runRate: 0 },
+              },
+              score: { runs: 0, wickets: 0, overs: '0.0', runRate: 0 },
+              openOvers: [{ innings: 1, over: 1, status: 'OPEN' }],
+            }),
             { status: 200, headers: { 'Content-Type': 'application/json' } },
           )
         }
@@ -259,15 +289,9 @@ describe('MatchCenter', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByTestId('scoreboard-status-badge')).toHaveTextContent('No Live Match')
+      expect(screen.getByTestId('scoreboard-status-badge')).toHaveTextContent('Live')
     })
-    expect(screen.getByTestId('scoreboard-idle-msg')).toHaveTextContent('No match is live right now')
-    expect(screen.getByTestId('live-standby-commentary')).toHaveTextContent(
-      'Live commentary is off — no match is live',
-    )
-    expect(screen.getByTestId('live-standby-panel')).toHaveTextContent(
-      'Predictions open during live matches',
-    )
-    expect(screen.queryByTestId('scoreboard-score')).not.toBeInTheDocument()
+    expect(screen.getByText('Always-Live Demo Match')).toBeInTheDocument()
+    expect(screen.getByTestId('scoreboard-score')).toHaveTextContent('0/0')
   })
 })

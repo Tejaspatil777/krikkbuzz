@@ -2,10 +2,10 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react'
 import { ThemeToggle } from '@/components/ThemeToggle'
-import { ApiClientError, googleLogin } from '@/lib/api'
+import { ApiClientError, googleLogin, login, signup } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { GOOGLE_CLIENT_ID } from '@/lib/config'
 
@@ -69,6 +69,32 @@ export default function AuthPage() {
   const [submitting, setSubmitting] = useState(false)
   const [gisReady, setGisReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [mode, setMode] = useState<'login' | 'signup'>('login')
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+
+  const handleEmailSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setSubmitting(true)
+    setError(null)
+    try {
+      const auth =
+        mode === 'signup'
+          ? await signup({ email: email.trim(), password, name: name.trim() })
+          : await login({ email: email.trim(), password })
+      setSession(auth)
+      router.push('/')
+    } catch (err) {
+      setError(
+        err instanceof ApiClientError
+          ? err.message
+          : 'Could not complete authentication. Please try again.',
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   const handleCredential = useCallback(
     async (credential?: string) => {
@@ -250,21 +276,123 @@ export default function AuthPage() {
                 Verifying your Google account…
               </p>
             ) : null}
-
-            {error ? (
-              <div
-                role="alert"
-                className="flex w-full items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-left text-sm text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700 dark:text-red-300" aria-hidden="true" />
-                <span>{error}</span>
-              </div>
-            ) : null}
           </div>
 
-          <p className="mt-6 text-xs text-kb-muted">
-            New accounts start as fans. Anonymous viewers can still follow the live scoreboard and
-            ball feed without signing in.
+          <div className="my-5 flex items-center gap-3 text-xs font-medium text-kb-muted">
+            <span className="h-px flex-1 bg-kb-border" aria-hidden="true" />
+            <span>or continue with email</span>
+            <span className="h-px flex-1 bg-kb-border" aria-hidden="true" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-kb-surface p-1" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'login'}
+              onClick={() => {
+                setMode('login')
+                setError(null)
+              }}
+              className={`min-h-[38px] rounded-md text-xs font-bold transition-colors ${
+                mode === 'login' ? 'bg-kb-card text-kb-primary shadow-xs' : 'text-kb-muted'
+              }`}
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'signup'}
+              onClick={() => {
+                setMode('signup')
+                setError(null)
+              }}
+              className={`min-h-[38px] rounded-md text-xs font-bold transition-colors ${
+                mode === 'signup' ? 'bg-kb-card text-kb-primary shadow-xs' : 'text-kb-muted'
+              }`}
+            >
+              Sign up
+            </button>
+          </div>
+
+          <form onSubmit={(e) => void handleEmailSubmit(e)} className="mt-4 space-y-3 text-left">
+            {mode === 'signup' ? (
+              <div>
+                <label htmlFor="auth-name" className="mb-1 block text-xs font-semibold text-kb-text">
+                  Name
+                </label>
+                <input
+                  id="auth-name"
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  autoComplete="name"
+                  placeholder="Your name"
+                  className="min-h-[42px] w-full rounded-lg border border-kb-border bg-kb-bg px-3 text-sm text-kb-text placeholder:text-kb-muted focus:border-kb-primary focus:outline-none"
+                />
+              </div>
+            ) : null}
+
+            <div>
+              <label htmlFor="auth-email" className="mb-1 block text-xs font-semibold text-kb-text">
+                Email
+              </label>
+              <input
+                id="auth-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+                placeholder="you@example.com"
+                className="min-h-[42px] w-full rounded-lg border border-kb-border bg-kb-bg px-3 text-sm text-kb-text placeholder:text-kb-muted focus:border-kb-primary focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="auth-password" className="mb-1 block text-xs font-semibold text-kb-text">
+                Password
+              </label>
+              <input
+                id="auth-password"
+                type="password"
+                required
+                minLength={mode === 'signup' ? 8 : 1}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                placeholder={mode === 'signup' ? 'At least 8 characters' : '••••••••'}
+                className="min-h-[42px] w-full rounded-lg border border-kb-border bg-kb-bg px-3 text-sm text-kb-text placeholder:text-kb-muted focus:border-kb-primary focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="min-h-[44px] w-full rounded-lg bg-[#1677C8] text-sm font-bold text-white transition-colors hover:bg-[#125F9E] disabled:opacity-60"
+            >
+              {submitting
+                ? 'Please wait…'
+                : mode === 'signup'
+                  ? 'Create account'
+                  : 'Sign in with Email'}
+            </button>
+          </form>
+
+          {error ? (
+            <div
+              role="alert"
+              className="mt-4 flex w-full items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-left text-sm text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700 dark:text-red-300" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          ) : null}
+
+          <p className="mt-5 text-xs text-kb-muted">
+            Signed in with Google earlier? Use Continue with Google above. New accounts start as
+            fans, and anonymous viewers can always watch the live match.
           </p>
         </div>
       </main>

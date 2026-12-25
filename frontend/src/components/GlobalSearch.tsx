@@ -253,7 +253,7 @@ export function GlobalSearch({
               setOpen(false)
             }
           }}
-          placeholder="Search teams, matches, series…"
+          placeholder="Search teams, matches…"
           className={`w-full rounded-lg border border-kb-border bg-kb-card pr-9 pl-9 text-sm text-kb-text placeholder:text-kb-muted focus:border-kb-primary focus:outline-none ${
             mode === 'compact' ? 'min-h-[38px] py-1.5' : 'min-h-[46px] py-2.5'
           }`}

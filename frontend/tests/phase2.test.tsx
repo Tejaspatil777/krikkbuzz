@@ -165,7 +165,7 @@ describe('HomeDashboard & SiteHeader', () => {
     await waitFor(() => {
       expect(screen.getByText('No matches are live right now')).toBeInTheDocument()
       expect(screen.getByText('India won by 5 wickets')).toBeInTheDocument()
-      expect(screen.getByText('Eden Gardens, Kolkata')).toBeInTheDocument()
+      expect(screen.getAllByText('Eden Gardens, Kolkata').length).toBeGreaterThan(0)
       expect(screen.getAllByText('Twenty20 International').length).toBeGreaterThan(0)
     })
   })

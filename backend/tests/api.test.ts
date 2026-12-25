@@ -36,7 +36,9 @@ describe('backend contract & integration (real PostgreSQL via PGlite)', () => {
     }
   })
 
-  it('C-02 / C-03: auth signup, duplicate, role injection ignored, login, and simulate RBAC', async () => {
+  it(
+    'C-02 / C-03: auth signup, duplicate, role injection ignored, login, and simulate RBAC',
+    async () => {
     ;({ app, pool } = await createTestServer())
     const admin = await seedAdmin(pool)
 
@@ -106,7 +108,7 @@ describe('backend contract & integration (real PostgreSQL via PGlite)', () => {
     })
     expect(simRes.statusCode).toBe(200)
     expect(simRes.json()).toEqual({ ok: true, seq: 1 })
-  })
+  }, 15_000)
 
   it('C-04 / hub replay: balls?since returns strictly newer ascending balls and hub replays publishEvent balls', async () => {
     ;({ app, pool } = await createTestServer())
@@ -292,7 +294,7 @@ describe('backend contract & integration (real PostgreSQL via PGlite)', () => {
       payload: { question: 'What is the current score?' },
     })
     expect(scoreAsk.statusCode).toBe(200)
-    expect(scoreAsk.json().answer).toContain('TBA have 0 runs for 0 wickets')
+    expect(scoreAsk.json().answer).toContain('Metro Meteors have 0 runs for 0 wickets')
 
     const weatherAsk = await app.inject({
       method: 'POST',

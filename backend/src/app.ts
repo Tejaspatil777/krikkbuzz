@@ -11,6 +11,7 @@ import fastifyStatic from '@fastify/static'
 import { createHub } from './realtime/hub'
 import { createPglitePool } from './db/pglite-pool'
 import { createSportmonksService, type RealMatchFeed } from './services/sportmonks'
+import { createLlmAdapter, hashBallFacts, templateCommentary } from './llm/adapter'
 import { registerCricketRoutes } from './routes/cricket'
 import { bucketOf, overs, runRate } from './domain/rules'
 import type {
@@ -121,6 +122,7 @@ export function buildApp(
   } = {},
 ) {
   const sportmonks = createSportmonksService()
+  const llm = createLlmAdapter()
   const app = Fastify({ bodyLimit: 4096, logger: options.quiet ? false : true })
   let poolInstance: Pool | null = options.pool ?? null
   const ownsPool = !options.pool
@@ -474,16 +476,19 @@ export function buildApp(
   app.get('/api/matches/:id/balls', async (req, reply) => {
     const id = (req.params as { id: string }).id
     if (!current(id)) return fail(reply, 404, 'NOT_FOUND', 'Match not found')
-    const raw = (req.query as { since?: string }).since
+    const query = req.query as { since?: string; limit?: string }
+    const raw = query.since
     if (raw === undefined) return { balls: [] }
     if (!/^\d+$/.test(raw)) {
       return fail(reply, 400, 'BAD_REQUEST', 'since must be a non-negative integer')
     }
-    if (realLiveMode && !realFeed) {
-      return { balls: [] }
-    }
     const sinceNum = Number(raw)
-    return { balls: (balls.get(id) ?? []).filter((b) => b.seq > sinceNum) }
+    const filtered = (balls.get(id) ?? []).filter((b) => b.seq > sinceNum)
+    if (query.limit !== undefined && /^\d+$/.test(query.limit)) {
+      const cap = Math.min(500, Math.max(1, Number(query.limit)))
+      return { balls: filtered.slice(-cap) }
+    }
+    return { balls: filtered }
   })
 
   app.get('/api/matches/:id/leaderboard', async (req, reply) => {
@@ -497,9 +502,6 @@ export function buildApp(
   app.post('/api/matches/:id/predictions', async (req, reply) => {
     const user = await auth(req)
     if (!user) return fail(reply, 401, 'UNAUTHORIZED', 'Sign in to predict')
-    if (realLiveMode && !realFeed) {
-      return fail(reply, 409, 'MATCH_NOT_LIVE', 'Predictions are active only when a real match is live.')
-    }
     const parsed = predictionSchema.safeParse(req.body)
     if (!parsed.success) return fail(reply, 400, 'BAD_REQUEST', 'Invalid prediction')
     const id = (req.params as { id: string }).id
@@ -561,9 +563,6 @@ export function buildApp(
   app.post('/api/matches/:id/chat', async (req, reply) => {
     const user = await auth(req)
     if (!user) return fail(reply, 401, 'UNAUTHORIZED', 'Sign in to chat')
-    if (realLiveMode && !realFeed) {
-      return fail(reply, 409, 'MATCH_NOT_LIVE', 'Live chat is active only when a real match is live.')
-    }
     const parsed = chatSchema.safeParse(req.body)
     if (!parsed.success) {
       return fail(reply, 400, 'BAD_REQUEST', 'Message must be 1 to 280 characters')
@@ -580,7 +579,8 @@ export function buildApp(
       return fail(reply, 429, 'RATE_LIMITED', 'Slow down before sending another message')
     }
     const text = parsed.data.text
-    if (/\b(?:kill yourself|racial slur|rape threat)\b/i.test(text)) {
+    const moderation = await llm.moderateChat(text)
+    if (moderation.blocked) {
       return fail(reply, 422, 'MODERATION_BLOCKED', 'Message could not be posted')
     }
     times.push(now)
@@ -603,9 +603,6 @@ export function buildApp(
   app.post('/api/matches/:id/ask', async (req, reply) => {
     const user = await auth(req)
     if (!user) return fail(reply, 401, 'UNAUTHORIZED', 'Sign in to ask')
-    if (realLiveMode && !realFeed) {
-      return fail(reply, 409, 'MATCH_NOT_LIVE', 'Ask is active only when a real match is live.')
-    }
     const p = askSchema.safeParse(req.body)
     if (!p.success) {
       return fail(reply, 400, 'BAD_REQUEST', 'Question must be 1 to 500 characters')
@@ -650,6 +647,67 @@ export function buildApp(
       const lower = n.toLowerCase()
       return q.includes(lower) || lower.split(' ').some((part) => part.length >= 4 && q.includes(part))
     })
+
+    const llmIntent = await llm.classifyIntent(p.data.question, allPlayers)
+    if (llmIntent) {
+      if (llmIntent.intent === 'unsupported') {
+        return { answer: 'I can only answer questions from this match data.' }
+      }
+      if (llmIntent.intent === 'score') {
+        return {
+          answer: `${s.teams[s.innings - 1]} have ${s.runs} runs for ${s.wickets} wickets in ${overs(s.legal)} overs.`,
+        }
+      }
+      if (llmIntent.intent === 'run_rate') {
+        return { answer: `The current run rate is ${runRate(s.runs, s.legal).toFixed(2)}.` }
+      }
+      if (llmIntent.intent === 'required_rate') {
+        if (s.innings === 2 && s.target !== null) {
+          const rrr = s.legal >= 120 ? 0 : runRate(s.target - s.runs, 120 - s.legal)
+          return { answer: `The required run rate is ${rrr.toFixed(2)}.` }
+        }
+        return { answer: 'There is no required run rate yet in the first innings.' }
+      }
+      if (llmIntent.intent === 'top_scorer') {
+        return {
+          answer: best
+            ? `${best[0]} is the top scorer with ${best[1]} runs.`
+            : 'No runs have been scored yet in this innings.',
+        }
+      }
+      if (llmIntent.intent === 'batter_runs' && llmIntent.player) {
+        return {
+          answer: `${llmIntent.player} has scored ${top.get(llmIntent.player) ?? 0} runs in this innings.`,
+        }
+      }
+      if (llmIntent.intent === 'bowler_wickets' && llmIntent.player) {
+        return {
+          answer: `${llmIntent.player} has taken ${byBowler.get(llmIntent.player) ?? 0} wickets in this innings.`,
+        }
+      }
+      if (llmIntent.intent === 'last_over') {
+        const lastBall = rows[rows.length - 1]
+        if (!lastBall) return { answer: 'No deliveries have been bowled in this innings yet.' }
+        const ovRows = rows.filter((b) => b.over === lastBall.over)
+        const ovRuns = ovRows.reduce((sum, b) => sum + b.runs + b.extras, 0)
+        const ovWkts = ovRows.filter((b) => b.wicket).length
+        return {
+          answer: `In over ${lastBall.over}, ${ovRuns} run${ovRuns === 1 ? '' : 's'} and ${ovWkts} wicket${ovWkts === 1 ? '' : 's'} came from ${ovRows.length} deliver${ovRows.length === 1 ? 'y' : 'ies'}.`,
+        }
+      }
+      if (llmIntent.intent === 'boundaries') {
+        const fours = rows.filter((b) => b.runs === 4).length
+        const sixes = rows.filter((b) => b.runs === 6).length
+        return { answer: `There have been ${fours + sixes} boundaries (${fours} fours and ${sixes} sixes) in this innings.` }
+      }
+      if (llmIntent.intent === 'last_wicket') {
+        return {
+          answer: lastWicket
+            ? `The last wicket was ${lastWicket.batter}, dismissed ${lastWicket.wicket}.`
+            : 'No wickets have fallen yet in this innings.',
+        }
+      }
+    }
 
     let answer = 'I can only answer questions from this match data.'
     if (/required rate|run rate needed/.test(q) && s.innings === 2 && s.target !== null) {
@@ -713,10 +771,26 @@ export function buildApp(
   app.setNotFoundHandler((req, reply) => {
     if (!req.url.startsWith('/api/') && req.url !== '/ws' && existsSync(webRoot)) {
       const cleanPath = (req.url.split('?')[0] ?? '/').replace(/\/+$/, '') || '/'
-      if (cleanPath !== '/' && !cleanPath.includes('..') && /^\/[a-z0-9\-_/]+$/i.test(cleanPath)) {
-        const htmlFile = `${cleanPath.slice(1)}.html`
-        if (existsSync(resolve(webRoot, htmlFile))) {
-          return reply.type('text/html').sendFile(htmlFile)
+      if (cleanPath !== '/' && !cleanPath.includes('..')) {
+        // Next.js 16 static export maps /<route>/__next.<seg>.__PAGE__.txt -> /<route>/__next.<seg>/__PAGE__.txt
+        const nestedRscMatch = cleanPath.match(/^\/([a-z0-9\-_/]+)\/(__next\.[a-z0-9\-_]+)\.__PAGE__\.txt$/i)
+        if (nestedRscMatch) {
+          const rscPath = `${nestedRscMatch[1]}/${nestedRscMatch[2]}/__PAGE__.txt`
+          const absRsc = resolve(webRoot, rscPath)
+          if (absRsc.startsWith(webRoot) && existsSync(absRsc)) {
+            return reply.type('text/plain; charset=utf-8').sendFile(rscPath)
+          }
+          return fail(reply, 404, 'NOT_FOUND', 'Route not found')
+        }
+        if (/^\/[a-z0-9\-_/]+$/i.test(cleanPath)) {
+          const htmlFile = `${cleanPath.slice(1)}.html`
+          if (existsSync(resolve(webRoot, htmlFile))) {
+            return reply.type('text/html').sendFile(htmlFile)
+          }
+        }
+        // Never serve index.html for missing static assets or RSC .txt payloads.
+        if (/\.[a-z0-9]+$/i.test(cleanPath)) {
+          return fail(reply, 404, 'NOT_FOUND', 'Asset not found')
         }
       }
       return reply.type('text/html').sendFile('index.html')
@@ -837,19 +911,16 @@ export function buildApp(
       }
       s.runs += extras
       if (legal) s.legal++
-      commentary = `${batter} ${
-        runs === 4
-          ? 'drives for four'
-          : runs === 6
-            ? 'launches for six'
-            : wicket
-              ? `is out, ${bowler} takes the wicket`
-              : extraType
-                ? `collects a ${extraType}`
-                : runs + extras === 0
-                  ? 'defends solidly for no run'
-                  : `adds ${runs + extras} run${runs + extras === 1 ? '' : 's'}`
-      }.`
+      commentary = templateCommentary({
+        over,
+        ball: bi,
+        batter,
+        bowler,
+        runs: runs + extras,
+        extras,
+        extraType,
+        wicket,
+      })
     }
 
     const total = runs + extras
@@ -933,6 +1004,47 @@ export function buildApp(
     hub.publishEvent({ type: 'ball', ...ball })
     hub.publishEvent({ type: 'commentary', seq, text: commentary, source: 'template' })
 
+    // Async AI commentary enhancement (never blocks scoring or WS ball fan-out).
+    const facts = { over, ball: bi, batter, bowler, runs: runs + extras, extras, extraType, wicket }
+    const factsHash = hashBallFacts(facts)
+    void (async () => {
+      try {
+        const cached = await pool.query(
+          'select line, source from commentary_cache where facts_hash=$1',
+          [factsHash],
+        )
+        if (cached.rows[0]) {
+          const line = String(cached.rows[0].line)
+          const src = cached.rows[0].source === 'llm' ? 'llm' : 'template'
+          if (src === 'llm' && line !== commentary) {
+            await pool.query('update balls set commentary=$1 where match_id=$2 and seq=$3', [
+              line,
+              id,
+              seq,
+            ])
+            hub.publishEvent({ type: 'commentary', seq, text: line, source: 'llm' })
+          }
+          return
+        }
+        const [generated] = await llm.generateCommentaryBatch([facts], PLAYERS.flat())
+        if (!generated) return
+        await pool.query(
+          'insert into commentary_cache(facts_hash,line,source) values($1,$2,$3) on conflict(facts_hash) do nothing',
+          [factsHash, generated.text, generated.source],
+        )
+        if (generated.source === 'llm') {
+          await pool.query('update balls set commentary=$1 where match_id=$2 and seq=$3', [
+            generated.text,
+            id,
+            seq,
+          ])
+          hub.publishEvent({ type: 'commentary', seq, text: generated.text, source: 'llm' })
+        }
+      } catch {
+        // Keep scoring & live feed completely isolated from commentary failures.
+      }
+    })()
+
     const realMatchDone = realFeed !== null && realIndex >= realFeed.deliveries.length
     const overEnded = legal && s.legal % 6 === 0
     const inningsEnded = realFeed
@@ -978,6 +1090,21 @@ export function buildApp(
           text: realFeed?.note ? `${summary.text} ${realFeed.note}.` : summary.text,
           highlights: summary.highlights,
         })
+        void pool
+          .query(
+            `insert into summaries(id,match_id,cycle,innings,text,highlights)
+             values($1,$2,$3,$4,$5,$6::jsonb)
+             on conflict(match_id,cycle,innings) do nothing`,
+            [
+              crypto.randomUUID(),
+              id,
+              s.cycle,
+              s.innings,
+              realFeed?.note ? `${summary.text} ${realFeed.note}.` : summary.text,
+              JSON.stringify(summary.highlights),
+            ],
+          )
+          .catch(() => {})
 
         if (realFeed) {
           realIndex = 0
@@ -1036,20 +1163,37 @@ export function buildApp(
         if (!realLiveMode || !s) return
         const loaded = await sportmonks.getRealMatchFeed({ liveOnly: true })
         if (!loaded) {
-          if (realFeed || s.status === 'live') {
+          // No real match live right now -> keep always-live demo simulator running!
+          if (realFeed) {
             realFeed = null
-            s.status = 'completed'
-            if (timer) {
-              clearInterval(timer)
-              timer = undefined
-            }
+            s.teams = DEFAULT_TEAMS
+            s.status = 'live'
             await pool
-              .query("update matches set status='completed' where id=$1", [id])
+              .query("update matches set teams=$2::jsonb,status='live' where id=$1", [
+                id,
+                JSON.stringify(DEFAULT_TEAMS),
+              ])
               .catch(() => {})
-            hub.seed([])
             app.log.info(
-              'No live Sportmonks match in progress; replay disabled and live features paused.',
+              'No live Sportmonks match in progress; continuing always-live demo simulator.',
             )
+          } else if (s.status !== 'live') {
+            s.teams = DEFAULT_TEAMS
+            s.status = 'live'
+            await pool
+              .query("update matches set teams=$2::jsonb,status='live' where id=$1", [
+                id,
+                JSON.stringify(DEFAULT_TEAMS),
+              ])
+              .catch(() => {})
+          }
+          if (!timer) {
+            timer = setInterval(() => {
+              for (const [mId, until] of paused) {
+                if (Date.now() >= until) paused.delete(mId)
+              }
+              if (!paused.size) void emitBall('demo').catch((e) => app.log.error(e))
+            }, 2500)
           }
           return
         }
@@ -1102,7 +1246,7 @@ export function buildApp(
             for (const [mId, until] of paused) {
               if (Date.now() >= until) paused.delete(mId)
             }
-            if (!paused.size && realFeed) {
+            if (!paused.size) {
               void emitBall('demo').catch((e) => app.log.error(e))
             }
           }, 2500)
