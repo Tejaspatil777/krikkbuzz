@@ -202,7 +202,7 @@ export function LiveMatchDetailsPanel({
           >
             {matches.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.live ? '[LIVE] ' : m.scores.length === 0 ? '[UPCOMING] ' : ''}
+                {m.live ? '[LIVE] ' : m.scores.length === 0 ? '[UPCOMING] ' : '[RESULT] '}
                 {m.localTeam.name} vs {m.visitorTeam.name} ({m.league})
               </option>
             ))}
@@ -259,6 +259,15 @@ export function LiveMatchDetailsPanel({
           <div className="h-32 animate-pulse rounded-xl bg-kb-surface/50" />
         </div>
       ) : detail ? (
+        (() => {
+          const isUpcoming =
+            !detail.live &&
+            detail.winnerTeamId == null &&
+            detail.batting.length === 0 &&
+            detail.scoreboards.length === 0 &&
+            /^(ns|not\s*started|upcoming|scheduled)$/i.test(detail.status.trim())
+          const countdown = isUpcoming ? formatCountdown(detail.startingAt, nowMs) : null
+          return (
         <>
           {/* Full Match Info Header: Teams, Date/Time IST, Venue, Format, Playing XI Status */}
           <div className="space-y-2 rounded-xl border border-kb-border bg-kb-surface/60 p-3 text-xs">
@@ -272,6 +281,17 @@ export function LiveMatchDetailsPanel({
                     {detail.round}
                   </span>
                 ) : null}
+                <span
+                  className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                    detail.live
+                      ? 'bg-red-600 text-white'
+                      : isUpcoming
+                        ? 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300'
+                        : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  }`}
+                >
+                  {detail.live ? 'Live' : isUpcoming ? 'Upcoming' : detail.status || 'Finished'}
+                </span>
                 <span className="text-[11px] font-semibold text-kb-muted">{detail.league}</span>
               </div>
               <Link
@@ -302,6 +322,10 @@ export function LiveMatchDetailsPanel({
               </span>
             </div>
 
+            {!isUpcoming && detail.note ? (
+              <p className="text-xs font-bold text-kb-primary">{detail.note}</p>
+            ) : null}
+
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-kb-muted">
               {detail.startingAt ? (
                 <span className="inline-flex items-center gap-1 font-semibold text-kb-text">
@@ -309,10 +333,10 @@ export function LiveMatchDetailsPanel({
                   {formatIstDateTime(detail.startingAt)}
                 </span>
               ) : null}
-              {formatCountdown(detail.startingAt, nowMs) ? (
+              {countdown ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-kb-card px-2 py-0.5 font-bold text-kb-primary">
                   <Clock className="h-3 w-3" aria-hidden="true" />
-                  {formatCountdown(detail.startingAt, nowMs)}
+                  {countdown}
                 </span>
               ) : null}
               {detail.venue ? (
@@ -431,6 +455,8 @@ export function LiveMatchDetailsPanel({
             </div>
           )}
         </>
+          )
+        })()
       ) : (
         <p className="rounded-xl border border-dashed border-kb-border bg-kb-surface/40 p-5 text-center text-xs text-kb-muted">
           No matches available from Sportmonks right now.

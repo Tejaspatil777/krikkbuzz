@@ -3,7 +3,20 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react'
+import {
+  AlertCircle,
+  ArrowLeft,
+  KeyRound,
+  Loader2,
+  Lock,
+  Mail,
+  MessageSquare,
+  Radio,
+  ShieldCheck,
+  Sparkles,
+  Trophy,
+  User,
+} from 'lucide-react'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { ApiClientError, googleLogin, login, requestEmailOtp, signup, verifyEmailOtp } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
@@ -246,328 +259,494 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-kb-bg text-kb-text">
-      <header className="border-b border-kb-border bg-kb-bg/95 backdrop-blur">
-        <div className="mx-auto flex max-w-md items-center justify-between gap-2 px-4 py-3">
+    <div className="relative flex min-h-dvh flex-col bg-slate-50 text-kb-text dark:bg-[#0b1220]">
+      {/* Subtle ambient background accent */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      >
+        <div className="absolute -top-32 right-0 h-80 w-80 rounded-full bg-sky-200/40 blur-3xl dark:bg-sky-900/20" />
+        <div className="absolute bottom-0 left-0 h-72 w-72 rounded-full bg-blue-100/50 blur-3xl dark:bg-indigo-950/30" />
+      </div>
+
+      {/* Minimal top bar */}
+      <header className="border-b border-slate-200/70 bg-white/80 backdrop-blur-md dark:border-white/10 dark:bg-[#0f172a]/80">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link
             href="/"
-            className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-semibold text-kb-primary hover:underline"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             Back to Home
           </Link>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-tight text-kb-text">
-              <svg width="20" height="20" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex items-center gap-2 text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">
+              <svg width="22" height="22" viewBox="0 0 32 32" fill="none" aria-hidden="true">
                 <rect width="32" height="32" rx="8" fill="#1677C8" />
                 <circle cx="16" cy="16" r="8" stroke="#FFFFFF" strokeWidth="2" />
                 <path d="M11 11C14 14 14 18 11 21" stroke="#65B9F4" strokeWidth="2" strokeLinecap="round" />
                 <path d="M21 11C18 14 18 18 21 21" stroke="#65B9F4" strokeWidth="2" strokeLinecap="round" />
               </svg>
-              Krikbuzz <span className="text-kb-primary">Live</span>
+              <span>
+                Krikbuzz <span className="text-[#1677C8] dark:text-sky-400">Live</span>
+              </span>
             </span>
-            <ThemeToggle className="!min-h-[34px] !min-w-[34px]" />
+            <ThemeToggle className="!min-h-[36px] !min-w-[36px]" />
           </div>
         </div>
       </header>
 
       <main
         id="main-content"
-        className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-8"
+        className="mx-auto flex w-full max-w-5xl flex-1 items-center justify-center px-4 py-6 sm:px-6 sm:py-10"
       >
-        <div className="rounded-2xl border border-kb-border bg-kb-card p-6 text-center shadow-sm">
-          <div className="mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-kb-surface">
-            <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-              <rect width="32" height="32" rx="8" fill="#1677C8" />
-              <circle cx="16" cy="16" r="8" stroke="#FFFFFF" strokeWidth="2" />
-              <path d="M11 11C14 14 14 18 11 21" stroke="#65B9F4" strokeWidth="2" strokeLinecap="round" />
-              <path d="M21 11C18 14 18 18 21 21" stroke="#65B9F4" strokeWidth="2" strokeLinecap="round" />
-            </svg>
-          </div>
-          <h1 className="text-xl font-extrabold text-kb-text">Continue to Krikbuzz Live</h1>
-          <p className="mt-1.5 text-sm text-kb-muted">
-            Use your Google account to predict overs, join fan chat, and ask the match.
-          </p>
+        <div className="grid w-full overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_20px_60px_-24px_rgba(15,23,42,0.16)] lg:grid-cols-12 dark:border-white/10 dark:bg-[#111c2e] dark:shadow-[0_24px_60px_-24px_rgba(0,0,0,0.6)]">
+          {/* Left editorial brand panel (desktop) */}
+          <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0b2545] via-[#133b6e] to-[#0e5aa7] p-9 text-white lg:col-span-5 lg:flex">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-sky-300/20 blur-3xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-cyan-300/15 blur-3xl"
+            />
 
-          <div className="mt-6 flex flex-col items-center gap-3">
-            {/* Official Google Identity Services button mounts here when GOOGLE_CLIENT_ID is set */}
-            {GOOGLE_CLIENT_ID ? (
-              <div
-                ref={gisContainerRef}
-                className="flex min-h-[44px] w-full justify-center"
-                data-testid="google-signin-container"
-              />
-            ) : null}
+            <div className="relative">
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-sky-100 backdrop-blur-sm">
+                <Radio className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                Live Match Centre
+              </div>
 
-            {/* Accessible fallback button shown when Client ID isn't set or GIS hasn't mounted */}
-            {!GOOGLE_CLIENT_ID || !gisReady ? (
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={handleFallbackClick}
-                className="inline-flex min-h-[48px] w-full items-center justify-center gap-3 rounded-lg border border-kb-border bg-kb-card px-4 py-2.5 text-sm font-semibold text-kb-text shadow-xs transition-colors hover:bg-kb-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kb-primary disabled:opacity-60"
-              >
-                {submitting ? (
-                  <Loader2 className="h-5 w-5 animate-spin text-kb-primary" aria-hidden="true" />
-                ) : (
-                  <GoogleGlyph />
-                )}
-                <span>{submitting ? 'Signing in with Google…' : 'Continue with Google'}</span>
-              </button>
-            ) : null}
-
-            {submitting && gisReady ? (
-              <p className="inline-flex items-center gap-2 text-sm font-medium text-kb-muted" role="status">
-                <Loader2 className="h-4 w-4 animate-spin text-kb-primary" aria-hidden="true" />
-                Verifying your Google account…
+              <h2 className="mt-6 text-3xl font-extrabold leading-tight tracking-tight">
+                Every ball,
+                <br />
+                under a second.
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-sky-100/85">
+                Follow live scores, lock over predictions before the first delivery, join moderated
+                fan chat, and ask grounded match questions.
               </p>
-            ) : null}
-          </div>
 
-          <div className="my-5 flex items-center gap-3 text-xs font-medium text-kb-muted">
-            <span className="h-px flex-1 bg-kb-border" aria-hidden="true" />
-            <span>or continue with email</span>
-            <span className="h-px flex-1 bg-kb-border" aria-hidden="true" />
-          </div>
+              <ul className="mt-8 space-y-4">
+                <li className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/12 ring-1 ring-white/20">
+                    <Trophy className="h-4 w-4 text-sky-200" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-bold">Over Predictions & Table</p>
+                    <p className="text-xs text-sky-100/75">
+                      Pick run buckets and climb the live leaderboard.
+                    </p>
+                  </div>
+                </li>
+                <li className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/12 ring-1 ring-white/20">
+                    <MessageSquare className="h-4 w-4 text-sky-200" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-bold">Realtime Fan Chat</p>
+                    <p className="text-xs text-sky-100/75">
+                      Rate-limited, moderated conversations with fellow fans.
+                    </p>
+                  </div>
+                </li>
+                <li className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/12 ring-1 ring-white/20">
+                    <Sparkles className="h-4 w-4 text-sky-200" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-bold">Grounded Ask AI</p>
+                    <p className="text-xs text-sky-100/75">
+                      Every stat comes directly from persisted match data.
+                    </p>
+                  </div>
+                </li>
+              </ul>
+            </div>
 
-          <div className="grid grid-cols-2 gap-1 rounded-lg bg-kb-surface p-1" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'login'}
-              onClick={() => {
-                setMode('login')
-                setError(null)
-              }}
-              className={`min-h-[38px] rounded-md text-xs font-bold transition-colors ${
-                mode === 'login' ? 'bg-kb-card text-kb-primary shadow-xs' : 'text-kb-muted'
-              }`}
-            >
-              Sign in
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'signup'}
-              onClick={() => {
-                setMode('signup')
-                setError(null)
-              }}
-              className={`min-h-[38px] rounded-md text-xs font-bold transition-colors ${
-                mode === 'signup' ? 'bg-kb-card text-kb-primary shadow-xs' : 'text-kb-muted'
-              }`}
-            >
-              Sign up
-            </button>
-          </div>
+            <div className="relative mt-10 flex items-center gap-2 border-t border-white/15 pt-5 text-xs text-sky-100/80">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+              <span>Protected with Argon2id hashing, JWT & 6-digit Email OTP.</span>
+            </div>
+          </aside>
 
-          {mode === 'otp' ? (
-            <div className="mt-4 space-y-3 text-left">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-kb-text">Login / Reset via Email OTP</h2>
+          {/* Right auth form panel */}
+          <section className="flex items-center justify-center p-5 sm:p-8 lg:col-span-7 lg:p-11">
+            <div className="w-full max-w-[400px]">
+              <div className="text-left">
+                <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-50 ring-1 ring-sky-100 lg:hidden dark:bg-sky-500/15 dark:ring-sky-400/20">
+                  <svg width="24" height="24" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                    <rect width="32" height="32" rx="8" fill="#1677C8" />
+                    <circle cx="16" cy="16" r="8" stroke="#FFFFFF" strokeWidth="2" />
+                    <path d="M11 11C14 14 14 18 11 21" stroke="#65B9F4" strokeWidth="2" strokeLinecap="round" />
+                    <path d="M21 11C18 14 18 18 21 21" stroke="#65B9F4" strokeWidth="2" strokeLinecap="round" />
+                  </svg>
+                </div>
+                <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                  {mode === 'signup'
+                    ? 'Create your account'
+                    : mode === 'otp'
+                      ? 'Login or reset with OTP'
+                      : 'Welcome back'}
+                </h1>
+                <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+                  {mode === 'signup'
+                    ? 'Join free to predict overs, chat live, and ask the match.'
+                    : mode === 'otp'
+                      ? 'We will email a one-time 6-digit code to your registered address.'
+                      : 'Sign in with Google or your email to join the live match centre.'}
+                </p>
+              </div>
+
+              <div className="mt-6 flex flex-col items-center gap-3">
+                {/* Official Google Identity Services button mounts here when GOOGLE_CLIENT_ID is set */}
+                {GOOGLE_CLIENT_ID ? (
+                  <div
+                    ref={gisContainerRef}
+                    className="flex min-h-[44px] w-full justify-center"
+                    data-testid="google-signin-container"
+                  />
+                ) : null}
+
+                {/* Accessible fallback button shown when Client ID isn't set or GIS hasn't mounted */}
+                {!GOOGLE_CLIENT_ID || !gisReady ? (
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={handleFallbackClick}
+                    className="inline-flex min-h-[46px] w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1677C8] disabled:opacity-60 dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
+                  >
+                    {submitting ? (
+                      <Loader2 className="h-5 w-5 animate-spin text-[#1677C8]" aria-hidden="true" />
+                    ) : (
+                      <GoogleGlyph />
+                    )}
+                    <span>{submitting ? 'Signing in with Google…' : 'Continue with Google'}</span>
+                  </button>
+                ) : null}
+
+                {submitting && gisReady ? (
+                  <p className="inline-flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400" role="status">
+                    <Loader2 className="h-4 w-4 animate-spin text-[#1677C8]" aria-hidden="true" />
+                    Verifying your Google account…
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="my-6 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" aria-hidden="true" />
+                <span>or with email</span>
+                <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" aria-hidden="true" />
+              </div>
+
+              {/* Segmented mode tabs */}
+              <div
+                className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200/80 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-white/5"
+                role="tablist"
+              >
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={mode === 'login'}
                   onClick={() => {
                     setMode('login')
-                    setOtpSent(false)
-                    setOtpCode('')
-                    setNewPassword('')
-                    setOtpNotice(null)
                     setError(null)
                   }}
-                  className="text-xs font-semibold text-kb-primary hover:underline"
+                  className={`min-h-[40px] rounded-lg text-xs font-bold transition-all ${
+                    mode === 'login'
+                      ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/70 dark:bg-[#1a2942] dark:text-white dark:ring-white/10'
+                      : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                  }`}
                 >
-                  Back to Sign in
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'signup'}
+                  onClick={() => {
+                    setMode('signup')
+                    setError(null)
+                  }}
+                  className={`min-h-[40px] rounded-lg text-xs font-bold transition-all ${
+                    mode === 'signup'
+                      ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/70 dark:bg-[#1a2942] dark:text-white dark:ring-white/10'
+                      : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                  }`}
+                >
+                  Sign up
                 </button>
               </div>
 
-              {!otpSent ? (
-                <form onSubmit={(e) => void handleOtpRequest(e)} className="space-y-3">
-                  <div>
-                    <label htmlFor="otp-email" className="mb-1 block text-xs font-semibold text-kb-text">
-                      Registered Email
-                    </label>
-                    <input
-                      id="otp-email"
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      autoComplete="email"
-                      placeholder="you@example.com"
-                      className="min-h-[42px] w-full rounded-lg border border-kb-border bg-kb-bg px-3 text-sm text-kb-text placeholder:text-kb-muted focus:border-kb-primary focus:outline-none"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="min-h-[44px] w-full rounded-lg bg-[#1677C8] text-sm font-bold text-white transition-colors hover:bg-[#125F9E] disabled:opacity-60"
-                  >
-                    {submitting ? 'Sending code…' : 'Send 6-digit OTP'}
-                  </button>
-                </form>
-              ) : (
-                <form onSubmit={(e) => void handleOtpVerify(e)} className="space-y-3">
-                  {otpNotice ? (
-                    <p
-                      role="status"
-                      className="rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-medium text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+              {mode === 'otp' ? (
+                <div className="mt-5 space-y-4 text-left">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Login / Reset via Email OTP
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode('login')
+                        setOtpSent(false)
+                        setOtpCode('')
+                        setNewPassword('')
+                        setOtpNotice(null)
+                        setError(null)
+                      }}
+                      className="text-xs font-semibold text-[#1677C8] hover:underline dark:text-sky-400"
                     >
-                      {otpNotice}
-                    </p>
+                      Back to Sign in
+                    </button>
+                  </div>
+
+                  {!otpSent ? (
+                    <form onSubmit={(e) => void handleOtpRequest(e)} className="space-y-4">
+                      <div>
+                        <label
+                          htmlFor="otp-email"
+                          className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                        >
+                          Registered Email
+                        </label>
+                        <div className="relative">
+                          <Mail
+                            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+                            aria-hidden="true"
+                          />
+                          <input
+                            id="otp-email"
+                            type="email"
+                            required
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            autoComplete="email"
+                            placeholder="you@example.com"
+                            className="min-h-[46px] w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-[#1677C8] focus:bg-white focus:ring-4 focus:ring-[#1677C8]/12 focus:outline-none dark:border-white/15 dark:bg-white/5 dark:text-white dark:focus:bg-[#0f1a2d]"
+                          />
+                        </div>
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#1677C8] text-sm font-bold text-white shadow-sm transition hover:bg-[#125F9E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1677C8] disabled:opacity-60"
+                      >
+                        {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                        {submitting ? 'Sending code…' : 'Send 6-digit OTP'}
+                      </button>
+                    </form>
+                  ) : (
+                    <form onSubmit={(e) => void handleOtpVerify(e)} className="space-y-4">
+                      {otpNotice ? (
+                        <p
+                          role="status"
+                          className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium leading-relaxed text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-200"
+                        >
+                          {otpNotice}
+                        </p>
+                      ) : null}
+                      <div>
+                        <label
+                          htmlFor="otp-code"
+                          className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                        >
+                          6-Digit OTP Code
+                        </label>
+                        <div className="relative">
+                          <KeyRound
+                            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+                            aria-hidden="true"
+                          />
+                          <input
+                            id="otp-code"
+                            type="text"
+                            inputMode="numeric"
+                            pattern="\d{6}"
+                            maxLength={6}
+                            required
+                            value={otpCode}
+                            onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                            placeholder="123456"
+                            className="min-h-[48px] w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-3.5 pl-10 text-center text-lg font-extrabold tracking-[0.45em] text-slate-900 placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400 transition focus:border-[#1677C8] focus:bg-white focus:ring-4 focus:ring-[#1677C8]/12 focus:outline-none dark:border-white/15 dark:bg-white/5 dark:text-white dark:focus:bg-[#0f1a2d]"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="otp-new-password"
+                          className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                        >
+                          New Password{' '}
+                          <span className="font-normal text-slate-400">(optional, 8+ chars)</span>
+                        </label>
+                        <div className="relative">
+                          <Lock
+                            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+                            aria-hidden="true"
+                          />
+                          <input
+                            id="otp-new-password"
+                            type="password"
+                            minLength={8}
+                            value={newPassword}
+                            onChange={(e) => setNewPassword(e.target.value)}
+                            autoComplete="new-password"
+                            placeholder="Leave blank to just sign in"
+                            className="min-h-[46px] w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-[#1677C8] focus:bg-white focus:ring-4 focus:ring-[#1677C8]/12 focus:outline-none dark:border-white/15 dark:bg-white/5 dark:text-white dark:focus:bg-[#0f1a2d]"
+                          />
+                        </div>
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={submitting || otpCode.length !== 6}
+                        className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#1677C8] text-sm font-bold text-white shadow-sm transition hover:bg-[#125F9E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1677C8] disabled:opacity-60"
+                      >
+                        {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                        {submitting ? 'Verifying…' : 'Verify OTP & Sign in'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => {
+                          setOtpSent(false)
+                          setOtpCode('')
+                          setError(null)
+                        }}
+                        className="w-full py-1 text-center text-xs font-semibold text-slate-500 transition hover:text-[#1677C8] dark:text-slate-400 dark:hover:text-sky-400"
+                      >
+                        Resend / change email
+                      </button>
+                    </form>
+                  )}
+                </div>
+              ) : (
+                <form onSubmit={(e) => void handleEmailSubmit(e)} className="mt-5 space-y-4 text-left">
+                  {mode === 'signup' ? (
+                    <div>
+                      <label
+                        htmlFor="auth-name"
+                        className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                      >
+                        Name
+                      </label>
+                      <div className="relative">
+                        <User
+                          className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+                          aria-hidden="true"
+                        />
+                        <input
+                          id="auth-name"
+                          type="text"
+                          required
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          autoComplete="name"
+                          placeholder="Your name"
+                          className="min-h-[46px] w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-[#1677C8] focus:bg-white focus:ring-4 focus:ring-[#1677C8]/12 focus:outline-none dark:border-white/15 dark:bg-white/5 dark:text-white dark:focus:bg-[#0f1a2d]"
+                        />
+                      </div>
+                    </div>
                   ) : null}
+
                   <div>
-                    <label htmlFor="otp-code" className="mb-1 block text-xs font-semibold text-kb-text">
-                      6-Digit OTP Code
+                    <label
+                      htmlFor="auth-email"
+                      className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                    >
+                      Email
                     </label>
-                    <input
-                      id="otp-code"
-                      type="text"
-                      inputMode="numeric"
-                      pattern="\d{6}"
-                      maxLength={6}
-                      required
-                      value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="123456"
-                      className="min-h-[44px] w-full rounded-lg border border-kb-border bg-kb-bg px-3 text-center text-lg font-bold tracking-[0.4em] text-kb-text placeholder:tracking-normal placeholder:text-kb-muted focus:border-kb-primary focus:outline-none"
-                    />
+                    <div className="relative">
+                      <Mail
+                        className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="auth-email"
+                        type="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        autoComplete="email"
+                        placeholder="you@example.com"
+                        className="min-h-[46px] w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-[#1677C8] focus:bg-white focus:ring-4 focus:ring-[#1677C8]/12 focus:outline-none dark:border-white/15 dark:bg-white/5 dark:text-white dark:focus:bg-[#0f1a2d]"
+                      />
+                    </div>
                   </div>
+
                   <div>
-                    <label htmlFor="otp-new-password" className="mb-1 block text-xs font-semibold text-kb-text">
-                      New Password <span className="font-normal text-kb-muted">(optional, 8+ chars)</span>
-                    </label>
-                    <input
-                      id="otp-new-password"
-                      type="password"
-                      minLength={8}
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      autoComplete="new-password"
-                      placeholder="Leave blank to just sign in"
-                      className="min-h-[42px] w-full rounded-lg border border-kb-border bg-kb-bg px-3 text-sm text-kb-text placeholder:text-kb-muted focus:border-kb-primary focus:outline-none"
-                    />
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="auth-password"
+                        className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                      >
+                        Password
+                      </label>
+                      {mode === 'login' ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMode('otp')
+                            setError(null)
+                            setOtpSent(false)
+                            setOtpNotice(null)
+                          }}
+                          className="text-xs font-semibold text-[#1677C8] hover:underline dark:text-sky-400"
+                        >
+                          Forgot password? Login with Email OTP
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="relative">
+                      <Lock
+                        className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="auth-password"
+                        type="password"
+                        required
+                        minLength={mode === 'signup' ? 8 : 1}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                        placeholder={mode === 'signup' ? 'At least 8 characters' : '••••••••'}
+                        className="min-h-[46px] w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-[#1677C8] focus:bg-white focus:ring-4 focus:ring-[#1677C8]/12 focus:outline-none dark:border-white/15 dark:bg-white/5 dark:text-white dark:focus:bg-[#0f1a2d]"
+                      />
+                    </div>
                   </div>
+
                   <button
                     type="submit"
-                    disabled={submitting || otpCode.length !== 6}
-                    className="min-h-[44px] w-full rounded-lg bg-[#1677C8] text-sm font-bold text-white transition-colors hover:bg-[#125F9E] disabled:opacity-60"
-                  >
-                    {submitting ? 'Verifying…' : 'Verify OTP & Sign in'}
-                  </button>
-                  <button
-                    type="button"
                     disabled={submitting}
-                    onClick={() => {
-                      setOtpSent(false)
-                      setOtpCode('')
-                      setError(null)
-                    }}
-                    className="w-full text-center text-xs font-semibold text-kb-muted hover:text-kb-primary"
+                    className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#1677C8] text-sm font-bold text-white shadow-sm transition hover:bg-[#125F9E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1677C8] disabled:opacity-60"
                   >
-                    Resend / change email
+                    {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                    {submitting
+                      ? 'Please wait…'
+                      : mode === 'signup'
+                        ? 'Create account'
+                        : 'Sign in with Email'}
                   </button>
                 </form>
               )}
-            </div>
-          ) : (
-            <form onSubmit={(e) => void handleEmailSubmit(e)} className="mt-4 space-y-3 text-left">
-              {mode === 'signup' ? (
-                <div>
-                  <label htmlFor="auth-name" className="mb-1 block text-xs font-semibold text-kb-text">
-                    Name
-                  </label>
-                  <input
-                    id="auth-name"
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    autoComplete="name"
-                    placeholder="Your name"
-                    className="min-h-[42px] w-full rounded-lg border border-kb-border bg-kb-bg px-3 text-sm text-kb-text placeholder:text-kb-muted focus:border-kb-primary focus:outline-none"
-                  />
+
+              {error ? (
+                <div
+                  role="alert"
+                  className="mt-4 flex w-full items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-left text-xs font-medium leading-relaxed text-red-900 dark:border-red-900/70 dark:bg-red-950/40 dark:text-red-200"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
+                  <span>{error}</span>
                 </div>
               ) : null}
 
-              <div>
-                <label htmlFor="auth-email" className="mb-1 block text-xs font-semibold text-kb-text">
-                  Email
-                </label>
-                <input
-                  id="auth-email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  autoComplete="email"
-                  placeholder="you@example.com"
-                  className="min-h-[42px] w-full rounded-lg border border-kb-border bg-kb-bg px-3 text-sm text-kb-text placeholder:text-kb-muted focus:border-kb-primary focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="auth-password" className="mb-1 block text-xs font-semibold text-kb-text">
-                  Password
-                </label>
-                <input
-                  id="auth-password"
-                  type="password"
-                  required
-                  minLength={mode === 'signup' ? 8 : 1}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                  placeholder={mode === 'signup' ? 'At least 8 characters' : '••••••••'}
-                  className="min-h-[42px] w-full rounded-lg border border-kb-border bg-kb-bg px-3 text-sm text-kb-text placeholder:text-kb-muted focus:border-kb-primary focus:outline-none"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="min-h-[44px] w-full rounded-lg bg-[#1677C8] text-sm font-bold text-white transition-colors hover:bg-[#125F9E] disabled:opacity-60"
-              >
-                {submitting
-                  ? 'Please wait…'
-                  : mode === 'signup'
-                    ? 'Create account'
-                    : 'Sign in with Email'}
-              </button>
-
-              {mode === 'login' ? (
-                <div className="pt-1 text-center">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode('otp')
-                      setError(null)
-                      setOtpSent(false)
-                      setOtpNotice(null)
-                    }}
-                    className="text-xs font-semibold text-kb-primary hover:underline"
-                  >
-                    Forgot password? Login with Email OTP
-                  </button>
-                </div>
-              ) : null}
-            </form>
-          )}
-
-          {error ? (
-            <div
-              role="alert"
-              className="mt-4 flex w-full items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-left text-sm text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700 dark:text-red-300" aria-hidden="true" />
-              <span>{error}</span>
+              <p className="mt-6 border-t border-slate-100 pt-4 text-center text-[11px] leading-relaxed text-slate-500 dark:border-white/10 dark:text-slate-400">
+                Signed in with Google earlier? Use Continue with Google above. New accounts start as
+                fans, and anonymous viewers can always watch the live match.
+              </p>
             </div>
-          ) : null}
-
-          <p className="mt-5 text-xs text-kb-muted">
-            Signed in with Google earlier? Use Continue with Google above. New accounts start as
-            fans, and anonymous viewers can always watch the live match.
-          </p>
+          </section>
         </div>
       </main>
     </div>

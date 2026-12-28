@@ -179,7 +179,7 @@ export function MatchCenter({ matchId = DEFAULT_MATCH_ID }: { matchId?: string }
   const interactiveLive = true
 
   return (
-    <div className="flex min-h-dvh flex-col overflow-x-clip bg-kb-bg text-kb-text">
+    <div className="flex min-h-dvh flex-col overflow-x-clip bg-slate-50/70 text-kb-text dark:bg-kb-bg">
       {/* Polite ARIA live region for key moments (wickets, boundaries, over summaries) */}
       <div
         className="sr-only"
@@ -207,16 +207,21 @@ export function MatchCenter({ matchId = DEFAULT_MATCH_ID }: { matchId?: string }
         className="mx-auto w-full max-w-6xl flex-1 px-3 pt-3 pb-20 sm:px-4 md:pb-8"
       >
         {/* Clear source badge so fans always distinguish real vs always-live demo simulator */}
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-kb-border bg-kb-card px-3 py-2 text-xs shadow-xs">
-          <div className="flex items-center gap-2">
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-kb-border bg-kb-card px-3.5 py-2.5 text-xs shadow-2xs">
+          <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                 hasRealLiveMatch
                   ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
                   : 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
               }`}
             >
-              <Radio className="h-3 w-3" aria-hidden="true" />
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  hasRealLiveMatch ? 'animate-pulse bg-emerald-500' : 'animate-pulse bg-sky-500'
+                }`}
+                aria-hidden="true"
+              />
               {hasRealLiveMatch ? 'Real Live Match Active' : 'Always-Live Demo Match'}
             </span>
             <span className="text-kb-muted">
@@ -225,6 +230,13 @@ export function MatchCenter({ matchId = DEFAULT_MATCH_ID }: { matchId?: string }
                 : 'No real match is in play right now — interactive simulated feed keeps commentary, predictions, chat & Ask AI active 24×7.'}
             </span>
           </div>
+          <Link
+            href="/upcoming"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-kb-border bg-kb-surface px-2.5 py-1 text-[11px] font-bold text-kb-primary transition hover:border-kb-primary/50"
+          >
+            <Calendar className="h-3 w-3" aria-hidden="true" />
+            Upcoming
+          </Link>
         </div>
 
         {/* Mobile (< 768px): single active tab panel */}

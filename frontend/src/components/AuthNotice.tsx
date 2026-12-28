@@ -14,10 +14,10 @@ export function AuthNotice({
       <p className="mt-1 text-sm text-kb-muted">{description}</p>
       <Link
         href="/auth"
-        className="mt-4 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#1677C8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#125F9E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kb-primary"
+        className="mt-4 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0e5aa7] to-[#1677C8] px-5 py-2 text-sm font-bold text-white shadow-sm transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kb-primary"
       >
         <LogIn className="h-4 w-4" aria-hidden="true" />
-        Continue with Google
+        Sign in with Google or Email
       </Link>
     </div>
   )

@@ -100,7 +100,7 @@ export function TabBar({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="grid grid-cols-4 gap-1 rounded-xl border border-kb-border bg-kb-card p-1 shadow-xs"
+      className="grid grid-cols-4 gap-1 rounded-2xl border border-kb-border bg-kb-card p-1 shadow-xs"
     >
       {tabs.map((tab, idx) => {
         const isActive = activeTab === tab.id
@@ -116,9 +116,9 @@ export function TabBar({
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(tab.id)}
             onKeyDown={(e) => handleKeyDown(e, idx)}
-            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-colors ${
+            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition-all ${
               isActive
-                ? 'bg-[#1677C8] text-white shadow-xs'
+                ? 'bg-gradient-to-r from-[#0e5aa7] to-[#1677C8] text-white shadow-sm'
                 : 'text-kb-muted hover:bg-kb-surface hover:text-kb-text'
             }`}
           >
