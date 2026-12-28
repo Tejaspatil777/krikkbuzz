@@ -1,4 +1,5 @@
 # Krikbuzz Live
+ // https://krikkbuzz.184-195-127-112.sslip.io //
 
 Real-time cricket intelligence platform powered by **Sportmonks Cricket API v2.0**, built with **Next.js 16** (static export), **Tailwind CSS v4**, **Fastify**, **WebSockets**, and **PostgreSQL** (with **PGlite** WASM fallback for local Windows development).
 
